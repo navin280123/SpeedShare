@@ -20,11 +20,11 @@ class NotificationService {
       // Android setup
       const androidSettings = AndroidInitializationSettings('@mipmap/launcher_icon');
 
-      // iOS & macOS setup
+      // iOS & macOS setup (request permissions explicitly on home screen instead of launch)
       const darwinSettings = DarwinInitializationSettings(
-        requestAlertPermission: true,
-        requestBadgePermission: true,
-        requestSoundPermission: true,
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
       );
 
       // Linux setup

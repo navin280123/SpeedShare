@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:speedsharemob/NetworkSettingsHelper.dart';
 import 'package:speedsharemob/NetworkHelper.dart';
+import 'package:speedsharemob/NetworkSettingsHelper.dart';
+import 'package:speedsharemob/theme/speedshare_theme.dart';
+import 'package:speedsharemob/widgets/speedshare_components.dart';
 
 enum NetworkWidgetMode {
   sender,
@@ -22,36 +24,26 @@ class NetworkStatusWidget extends StatefulWidget {
     this.onRetry,
   });
 
-  /// Helper to check if an interface is a pure cellular/mobile data interface
-  static bool _isCellularInterface(String name) {
-    return NetworkHelper.isCellularInterface(name);
-  }
+  static bool _isCellularInterface(String name) =>
+      NetworkHelper.isCellularInterface(name);
 
-  /// Static helper to check if an active local network IPv4 interface exists
-  /// (Wi-Fi router, Mobile Hotspot host, Ethernet, or local LAN).
-  /// Excludes mobile data (cellular) connections.
   static Future<bool> hasLocalNetwork() async {
     try {
-      // 1. Check Connectivity status
       final connectivityResults = await Connectivity().checkConnectivity();
       if (connectivityResults.contains(ConnectivityResult.wifi) ||
           connectivityResults.contains(ConnectivityResult.ethernet)) {
         return true;
       }
 
-      // 2. Check active network interfaces (covers Mobile Hotspot host mode, SoftAP, Direct LAN)
       final interfaces = await NetworkInterface.list();
-      for (var interface in interfaces) {
+      for (final interface in interfaces) {
         final ifaceName = interface.name.toLowerCase();
-
-        // Skip loopback and known cellular/mobile data interfaces
         if (ifaceName.contains('lo') ||
             ifaceName.contains('loopback') ||
             _isCellularInterface(ifaceName)) {
           continue;
         }
-
-        for (var addr in interface.addresses) {
+        for (final addr in interface.addresses) {
           if (addr.type == InternetAddressType.IPv4 &&
               !addr.address.startsWith('127.') &&
               !addr.address.startsWith('169.254.') &&
@@ -77,9 +69,12 @@ class _NetworkStatusWidgetState extends State<NetworkStatusWidget> {
   void initState() {
     super.initState();
     _checkNetwork();
-    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((_) {
-      _checkNetwork();
-    });
+    try {
+      _connectivitySubscription = Connectivity().onConnectivityChanged.listen(
+        (_) => _checkNetwork(),
+        onError: (_) {},
+      );
+    } catch (_) {}
     _checkTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       _checkNetwork();
     });
@@ -95,143 +90,89 @@ class _NetworkStatusWidgetState extends State<NetworkStatusWidget> {
   Future<void> _checkNetwork() async {
     final connected = await NetworkStatusWidget.hasLocalNetwork();
     if (mounted && connected != _isConnected) {
-      setState(() {
-        _isConnected = connected;
-      });
+      setState(() => _isConnected = connected);
     }
   }
 
   void _showHotspotGuideDialog(BuildContext context) {
-    showDialog(
+    showSsSheet(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: const Row(
-            children: [
-              Icon(Icons.portable_wifi_off_rounded, color: Color(0xFF4E6AF3)),
-              SizedBox(width: 10),
-              Text('Offline Transfer Guide'),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'No Wi-Fi router available? You can still transfer files at maximum speeds without consuming any mobile data!',
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
-                ),
-                const SizedBox(height: 16),
-                _buildGuideStep(
-                  step: '1',
-                  title: 'Turn On Mobile Hotspot (Sender)',
-                  description:
-                      'Sender turns on Personal / Mobile Hotspot in device settings.',
-                ),
-                const SizedBox(height: 12),
-                _buildGuideStep(
-                  step: '2',
-                  title: 'Connect Wi-Fi (Receiver)',
-                  description:
-                      'Receiver connects to Sender\'s Wi-Fi Hotspot.',
-                ),
-                const SizedBox(height: 12),
-                _buildGuideStep(
-                  step: '3',
-                  title: 'Open SpeedShare',
-                  description:
-                      'Launch SpeedShare on both devices. Device discovery will connect instantly!',
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2AB673).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: const Color(0xFF2AB673).withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.bolt_rounded, color: Color(0xFF2AB673), size: 20),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'No mobile data is used during transfers over Hotspot.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF2AB673),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4E6AF3),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Got It'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildGuideStep({
-    required String step,
-    required String title,
-    required String description,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CircleAvatar(
-          radius: 12,
-          backgroundColor: const Color(0xFF4E6AF3),
-          child: Text(
-            step,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
+      builder: (ctx) {
+        final c = ctx.ss;
+        const steps = [
+          ('Turn on the hotspot on one device.', 'Open Personal or Mobile Hotspot in settings.'),
+          ('Connect the other device to it.', 'Join the hotspot Wi-Fi from the second device.'),
+          ('Open SpeedShare on both.', 'They find each other automatically with zero mobile data.'),
+        ];
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'No Wi-Fi? Use a hotspot',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                  ),
+                  SsIconButton(
+                    icon: Icons.close_rounded,
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 14),
+              for (int i = 0; i < steps.length; i++) ...[
+                SsRowTile(
+                  leading: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: c.surface2,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Center(
+                      child: Text(
+                        '${i + 1}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: c.accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                  title: steps[i].$1,
+                  subtitle: steps[i].$2,
+                ),
+                if (i < steps.length - 1) const SizedBox(height: 10),
+              ],
+              const SizedBox(height: 12),
               Text(
-                description,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                'Hotspot transfers don’t use mobile data.',
+                style: TextStyle(fontSize: 13, color: c.muted),
+              ),
+              const SizedBox(height: 14),
+              SsButton(
+                label: 'Open hotspot settings',
+                variant: SsButtonVariant.primary,
+                expand: true,
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  NetworkSettingsHelper.openHotspotSettings(context: context);
+                },
               ),
             ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -250,41 +191,32 @@ class _NetworkStatusWidgetState extends State<NetworkStatusWidget> {
   Widget _buildActionButton() {
     switch (widget.mode) {
       case NetworkWidgetMode.sender:
-        return ElevatedButton.icon(
-          onPressed: () => NetworkSettingsHelper.openHotspotSettings(context: context),
-          icon: const Icon(Icons.wifi_tethering_rounded, size: 16),
-          label: const Text('Turn On Hotspot'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4E6AF3),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            visualDensity: VisualDensity.compact,
-          ),
+        return SsButton(
+          label: 'Turn On Hotspot',
+          icon: Icons.wifi_tethering_rounded,
+          variant: SsButtonVariant.primary,
+          small: true,
+          onPressed: () =>
+              NetworkSettingsHelper.openHotspotSettings(context: context),
         );
       case NetworkWidgetMode.receiver:
-        return ElevatedButton.icon(
-          onPressed: () => NetworkSettingsHelper.openWifiSettings(context: context),
-          icon: const Icon(Icons.wifi_rounded, size: 16),
-          label: const Text('Connect to Wi-Fi'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4E6AF3),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            visualDensity: VisualDensity.compact,
-          ),
+        return SsButton(
+          label: 'Connect to Wi-Fi',
+          icon: Icons.wifi_rounded,
+          variant: SsButtonVariant.primary,
+          small: true,
+          onPressed: () =>
+              NetworkSettingsHelper.openWifiSettings(context: context),
         );
       case NetworkWidgetMode.sync:
       case NetworkWidgetMode.general:
-        return ElevatedButton.icon(
-          onPressed: () => NetworkSettingsHelper.openWifiSettings(context: context),
-          icon: const Icon(Icons.settings_rounded, size: 16),
-          label: const Text('Network Settings'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.amber.shade800,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            visualDensity: VisualDensity.compact,
-          ),
+        return SsButton(
+          label: 'Network Settings',
+          icon: Icons.settings_rounded,
+          variant: SsButtonVariant.primary,
+          small: true,
+          onPressed: () =>
+              NetworkSettingsHelper.openWifiSettings(context: context),
         );
     }
   }
@@ -294,74 +226,72 @@ class _NetworkStatusWidgetState extends State<NetworkStatusWidget> {
     if (_isConnected) {
       return const SizedBox.shrink();
     }
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.amber.shade50,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.amber.shade400, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.wifi_off_rounded, color: Colors.amber.shade900),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'No Local Network Connection',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Colors.amber.shade900,
+    final c = context.ss;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SsCard(
+        backgroundColor: c.errorSoft,
+        borderColor: c.error.withValues(alpha: 0.45),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SsIconBox(
+                  icon: Icons.wifi_off_rounded,
+                  backgroundColor: c.surface,
+                  iconColor: c.error,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'No Local Network Connection',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          color: c.ink,
+                        ),
+                      ),
+                      Text(
+                        _getDescriptionText(),
+                        style: TextStyle(fontSize: 12.5, color: c.muted),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _getDescriptionText(),
-            style: TextStyle(fontSize: 12, color: Colors.amber.shade900),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _showHotspotGuideDialog(context),
-                icon: const Icon(Icons.help_outline_rounded, size: 16),
-                label: const Text('Hotspot Guide'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.amber.shade900,
-                  side: BorderSide(color: Colors.amber.shade700),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  visualDensity: VisualDensity.compact,
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SsButton(
+                  label: 'Hotspot Guide',
+                  icon: Icons.help_outline_rounded,
+                  small: true,
+                  onPressed: () => _showHotspotGuideDialog(context),
                 ),
-              ),
-              _buildActionButton(),
-              if (widget.onRetry != null)
-                IconButton.filledTonal(
-                  onPressed: () {
-                    _checkNetwork();
-                    widget.onRetry!();
-                  },
-                  tooltip: 'Retry Connection',
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  style: IconButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
+                _buildActionButton(),
+                if (widget.onRetry != null)
+                  SsIconButton(
+                    icon: Icons.refresh_rounded,
+                    tooltip: 'Retry Connection',
+                    backgroundColor: c.surface,
+                    color: c.ink,
+                    onPressed: () {
+                      _checkNetwork();
+                      widget.onRetry!();
+                    },
                   ),
-                ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

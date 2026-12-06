@@ -284,6 +284,10 @@ class WebPortalHtml {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
   ''';
 
+  static const String _iconUpload = '''
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>
+  ''';
+
   static const String _iconFolder = '''
     <svg width="20" height="20" viewBox="0 0 24 24" fill="#E5A93C"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
   ''';
@@ -398,6 +402,33 @@ class WebPortalHtml {
       padding: 20px 24px;
       border-radius: var(--border-radius);
     }
+    .upload-zone {
+      border: 2px dashed rgba(78, 106, 243, 0.45);
+      border-radius: 14px;
+      background: rgba(78, 106, 243, 0.06);
+      padding: 26px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--primary);
+      background: rgba(78, 106, 243, 0.14);
+    }
+    .upload-progress-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .upload-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.12s linear;
+    }
   </style>
 </head>
 <body>
@@ -431,15 +462,42 @@ class WebPortalHtml {
     ''' : ''}
 
     <div id="content-section" style="${hasPin ? 'display: none;' : ''}">
-      <div class="hero-banner">
+      <div class="card">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+          <div>
+            <h2 style="font-size: 18px; font-weight: 700;">Send Files to ${_escape(hostDeviceName)}</h2>
+            <p style="color: var(--text-muted); font-size: 13px; margin-top: 2px;">
+              Upload directly over local Wi-Fi — no app needed on this device
+            </p>
+          </div>
+          <button type="button" onclick="document.getElementById('upload-input').click()" class="btn">
+            $_iconUpload
+            <span>Choose Files</span>
+          </button>
+        </div>
+
+        <input type="file" id="upload-input" multiple style="display: none;">
+        <div id="upload-dropzone" class="upload-zone" onclick="document.getElementById('upload-input').click()">
+          <div style="font-weight: 600; font-size: 15px;">Drop files here or click to select</div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">
+            Files save straight into ${_escape(hostDeviceName)}&apos;s downloads folder
+          </div>
+        </div>
+        <div id="upload-queue" style="margin-top: 12px;"></div>
+      </div>
+
+      <div id="download-banner" class="hero-banner" style="${files.isEmpty ? 'display: none;' : ''}">
         <div>
           <h2 style="font-size: 20px; font-weight: 700;">Files Ready to Download</h2>
           <p style="color: var(--text-muted); font-size: 13px; margin-top: 4px;">
-            <span id="file-count">${files.length}</span> files shared from <strong>${_escape(hostDeviceName)}</strong>
+            <span id="file-count">${files.length}</span> file${files.length == 1 ? '' : 's'} shared from <strong>${_escape(hostDeviceName)}</strong>
           </p>
         </div>
-        <div>
-          <button onclick="downloadAll()" class="btn btn-accent">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" onclick="refreshSharedFiles()" class="btn btn-outline">
+            <span>Refresh</span>
+          </button>
+          <button type="button" onclick="downloadAll()" class="btn btn-accent">
             $_iconDownload
             <span>Download All</span>
           </button>
@@ -447,18 +505,36 @@ class WebPortalHtml {
       </div>
 
       <div class="card">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+          <h3 style="font-size: 15px; font-weight: 600;">Shared from ${_escape(hostDeviceName)}</h3>
+          <button id="empty-refresh-btn" type="button" onclick="refreshSharedFiles()" class="btn btn-sm btn-outline" style="${files.isEmpty ? '' : 'display: none;'}">
+            Refresh
+          </button>
+        </div>
         <div id="files-list"></div>
       </div>
     </div>
   </main>
 
   <footer class="footer">
-    SpeedShare Local Wi-Fi Sharing · High-speed direct device transfer
+    SpeedShare Local Wi-Fi Sharing · Two-way direct browser transfer
   </footer>
 
   <script>
-    const files = $filesJson;
+    let files = $filesJson;
     const requiredPin = "${accessCode ?? ''}";
+    const uploadQueue = [];
+    let uploadSeq = 0;
+    let isUploadingQueue = false;
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     function formatBytes(bytes) {
       if (!bytes || bytes === 0) return '0 B';
@@ -479,30 +555,53 @@ class WebPortalHtml {
       }
     }
 
+    async function refreshSharedFiles() {
+      try {
+        const res = await fetch('/api/files');
+        if (res.ok) {
+          files = await res.json();
+          renderFiles();
+        }
+      } catch (_) {}
+    }
+
     function renderFiles() {
       const container = document.getElementById('files-list');
+      const banner = document.getElementById('download-banner');
+      const emptyRefreshBtn = document.getElementById('empty-refresh-btn');
+      const fileCountEl = document.getElementById('file-count');
+      if (fileCountEl) fileCountEl.textContent = files.length;
+
       if (!files.length) {
-        container.innerHTML = '<div style="text-align:center; padding: 30px; color: var(--text-muted);">No files shared</div>';
+        if (banner) banner.style.display = 'none';
+        if (emptyRefreshBtn) emptyRefreshBtn.style.display = 'inline-flex';
+        container.innerHTML = '<div style="text-align:center; padding: 18px; color: var(--text-muted); font-size: 13px;">No files shared from ${_escape(hostDeviceName)} right now. Use the box above to send files to ${_escape(hostDeviceName)}.</div>';
         return;
       }
+
+      if (banner) banner.style.display = 'flex';
+      if (emptyRefreshBtn) emptyRefreshBtn.style.display = 'none';
       const pin = sessionStorage.getItem('speedshare_pin') || requiredPin;
       const pinParam = pin ? '&code=' + encodeURIComponent(pin) : '';
 
-      container.innerHTML = files.map((f, idx) => `
+      container.innerHTML = files.map((f, idx) => {
+        const safeName = escapeHtml(f.name);
+        return `
         <div class="file-item">
           <div class="file-info">
             <div style="flex-shrink: 0;">$_iconFile</div>
             <div>
-              <div class="file-name" title="\${f.name}">\${f.name}</div>
+              <div class="file-name" title="\${safeName}">\${safeName}</div>
               <div class="file-meta">\${formatBytes(f.size)}</div>
             </div>
           </div>
-          <a href="/download?index=\${f.index || idx}\${pinParam}" class="btn btn-sm btn-outline" download>
+          <a href="/download?index=\${f.index ?? idx}\${pinParam}" class="btn btn-sm btn-outline" download>
             $_iconDownload
             <span>Download</span>
           </a>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function downloadAll() {
@@ -511,12 +610,157 @@ class WebPortalHtml {
       files.forEach((f, idx) => {
         setTimeout(() => {
           const a = document.createElement('a');
-          a.href = '/download?index=' + (f.index || idx) + pinParam;
+          a.href = '/download?index=' + (f.index ?? idx) + pinParam;
           a.download = f.name;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
         }, idx * 600);
+      });
+    }
+
+    function renderUploadQueue() {
+      const container = document.getElementById('upload-queue');
+      if (!uploadQueue.length) {
+        container.innerHTML = '';
+        return;
+      }
+      container.innerHTML = uploadQueue.map(item => {
+        const safeName = escapeHtml(item.file.name);
+        let statusText = 'Queued';
+        let statusColor = 'var(--text-muted)';
+        if (item.status === 'uploading') {
+          statusText = 'Sending ' + item.pct + '%';
+          statusColor = '#7B93FF';
+        } else if (item.status === 'done') {
+          statusText = 'Sent to ${_escape(hostDeviceName)}';
+          statusColor = 'var(--accent)';
+        } else if (item.status === 'error') {
+          statusText = escapeHtml(item.error || 'Failed');
+          statusColor = '#ff5252';
+        }
+        return `
+          <div style="padding: 10px 12px; border: 1px solid var(--card-border); border-radius: 10px; margin-top: 8px; background: rgba(255,255,255,0.02);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap: 10px;">
+              <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:600;" title="\${safeName}">\${safeName}</div>
+              <div style="font-size:12px; font-weight:600; color:\${statusColor}; flex-shrink:0;">\${statusText}</div>
+            </div>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">\${formatBytes(item.file.size)}</div>
+            <div class="upload-progress-track">
+              <div class="upload-progress-fill" style="width:\${item.pct}%; \${item.status === 'error' ? 'background:#ff5252;' : ''}"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function enqueueFiles(fileList) {
+      const incoming = Array.from(fileList || []);
+      if (!incoming.length) return;
+      incoming.forEach(file => {
+        uploadQueue.push({
+          id: ++uploadSeq,
+          file,
+          pct: 0,
+          status: 'queued',
+          error: ''
+        });
+      });
+      renderUploadQueue();
+      processUploadQueue();
+    }
+
+    function uploadSingleItem(item, index, total) {
+      return new Promise((resolve) => {
+        const xhr = new XMLHttpRequest();
+        const pin = sessionStorage.getItem('speedshare_pin') || requiredPin;
+        const url = '/upload?name=' + encodeURIComponent(item.file.name) +
+          '&index=' + encodeURIComponent(index) +
+          '&total=' + encodeURIComponent(total) +
+          (pin ? '&code=' + encodeURIComponent(pin) : '');
+
+        item.status = 'uploading';
+        item.pct = 0;
+        renderUploadQueue();
+
+        xhr.open('POST', url, true);
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            item.pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+            renderUploadQueue();
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            item.status = 'done';
+            item.pct = 100;
+          } else {
+            item.status = 'error';
+            try {
+              const body = JSON.parse(xhr.responseText);
+              item.error = body.error || ('Error ' + xhr.status);
+            } catch (_) {
+              item.error = 'Error ' + xhr.status;
+            }
+          }
+          renderUploadQueue();
+          resolve();
+        };
+        xhr.onerror = () => {
+          item.status = 'error';
+          item.error = 'Connection lost';
+          renderUploadQueue();
+          resolve();
+        };
+        xhr.send(item.file);
+      });
+    }
+
+    async function processUploadQueue() {
+      if (isUploadingQueue) return;
+      isUploadingQueue = true;
+      try {
+        while (true) {
+          const pending = uploadQueue.filter(i => i.status === 'queued');
+          if (!pending.length) break;
+          const total = pending.length;
+          for (let i = 0; i < pending.length; i++) {
+            await uploadSingleItem(pending[i], i, total);
+          }
+        }
+      } finally {
+        isUploadingQueue = false;
+      }
+    }
+
+    const uploadInput = document.getElementById('upload-input');
+    if (uploadInput) {
+      uploadInput.addEventListener('change', (e) => {
+        enqueueFiles(e.target.files);
+        e.target.value = '';
+      });
+    }
+
+    const dropzone = document.getElementById('upload-dropzone');
+    if (dropzone) {
+      ['dragenter', 'dragover'].forEach(evt => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.remove('dragover');
+        });
+      });
+      dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files) {
+          enqueueFiles(e.dataTransfer.files);
+        }
       });
     }
 

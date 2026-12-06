@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:speedsharemob/theme/speedshare_theme.dart';
+import 'package:speedsharemob/widgets/speedshare_components.dart';
 
 class PermissionManager {
   static final PermissionManager _instance = PermissionManager._internal();
@@ -26,15 +28,18 @@ class PermissionManager {
       context: context,
       barrierDismissible: false,
       builder: (context) {
+        final c = context.ss;
         return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.shield_outlined, color: Color(0xFF4E6AF3)),
-              SizedBox(width: 10),
-              Text('Permissions Needed'),
+              const SsIconBox(icon: Icons.shield_outlined),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Permissions Needed',
+                  style: TextStyle(color: c.ink, fontWeight: FontWeight.w600),
+                ),
+              ),
             ],
           ),
           content: SingleChildScrollView(
@@ -42,41 +47,44 @@ class PermissionManager {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'To share files over local Wi-Fi and save incoming downloads, SpeedShare requires the following permissions:',
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
+                  style: TextStyle(fontSize: 13, color: c.muted),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 _buildRationaleTile(
+                  context,
                   icon: Icons.wifi_find_rounded,
                   title: 'Nearby Devices & Location',
                   description:
                       'Used exclusively to discover and connect with nearby devices on your local Wi-Fi network.',
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 _buildRationaleTile(
+                  context,
                   icon: Icons.folder_open_rounded,
                   title: 'Storage & Media Access',
                   description:
                       'Used to select files to send and save received files directly to your Downloads folder.',
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 _buildRationaleTile(
+                  context,
                   icon: Icons.battery_charging_full_rounded,
                   title: 'Unrestricted Battery (Recommended)',
                   description:
                       'Prevents the OS from pausing transfers, sync, or live streams when the phone screen is turned off or locked.',
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4E6AF3).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Text(
-                    '🔒 Privacy First: Your location and files remain 100% private and are never uploaded to any cloud server.',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF4E6AF3)),
+                  child: Text(
+                    'Everything stays on your local network and is never uploaded to any cloud server.',
+                    style: TextStyle(fontSize: 12, color: c.accent),
                   ),
                 ),
               ],
@@ -89,10 +97,6 @@ class PermissionManager {
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4E6AF3),
-                foregroundColor: Colors.white,
-              ),
               child: const Text('Continue'),
             ),
           ],
@@ -106,22 +110,17 @@ class PermissionManager {
     return false;
   }
 
-  static Widget _buildRationaleTile({
+  static Widget _buildRationaleTile(
+    BuildContext context, {
     required IconData icon,
     required String title,
     required String description,
   }) {
+    final c = context.ss;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: const Color(0xFF4E6AF3).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: const Color(0xFF4E6AF3), size: 20),
-        ),
+        SsIconBox(icon: icon),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -129,15 +128,16 @@ class PermissionManager {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
+                  color: c.ink,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 description,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: c.muted),
               ),
             ],
           ),

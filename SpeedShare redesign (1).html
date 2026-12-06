@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SpeedShare redesign</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{--stage:#E4E9F0;--bg:#EEF2F6;--s:#fff;--s2:#E3E9F0;--ink:#0E1726;--mut:#566478;--line:#D5DDE7;--ac:#2540E8;--acs:#E1E7FF;--on:#fff;--ok:#0E7F5A;--oks:#DCF2E8;--er:#C62828;color-scheme:light}
+.dark{--stage:#070A0F;--bg:#0D131B;--s:#151D28;--s2:#1E2835;--ink:#E8EDF4;--mut:#93A1B5;--line:#263140;--ac:#7F94FF;--acs:#1D2646;--on:#0A0F1E;--ok:#4CD39B;--oks:#12332A;--er:#FF8A80;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.45 'Instrument Sans',system-ui,sans-serif;background:var(--stage);color:var(--ink);min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+small,.mut{color:var(--mut);font-size:13px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 22px}
+.top b{font-size:16px;letter-spacing:-.01em}
+.seg{display:inline-flex;background:var(--s2);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:6px 12px;border-radius:8px;color:var(--mut);font-weight:500}
+.seg .on{background:var(--s);color:var(--ink);box-shadow:0 1px 2px #0003}
+.seg.full{display:flex}.seg.full button{flex:1}
+.stage{display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap;padding:6px 22px 44px}
+.stage.one-a .win,.stage.one-w .phone{display:none}
+.phone{width:392px;height:800px;border-radius:44px;background:#05080D;padding:9px;flex:none}
+.scr{height:100%;border-radius:35px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+.status{height:34px;padding:12px 24px 0;display:flex;justify-content:space-between;font-size:12px;font-weight:600;flex:none}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:10px 20px 14px;flex:none}
+h1{font-size:28px;line-height:1.1;letter-spacing:-.03em;font-weight:600}
+.body{flex:1;overflow:auto;padding:0 16px 16px;scrollbar-width:none}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:8px 8px 22px;background:var(--s);border-top:1px solid var(--line);flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:500;color:var(--mut)}
+.tab span{width:58px;height:30px;border-radius:15px;display:grid;place-items:center}
+.tab.on{color:var(--ink);font-weight:600}.tab.on span{background:var(--acs);color:var(--ac)}
+.win{width:min(1080px,100%);height:760px;border-radius:12px;background:var(--bg);border:1px solid var(--line);box-shadow:0 18px 50px #0003;display:flex;flex-direction:column;overflow:hidden;position:relative;flex:1 1 640px}
+.wt{height:38px;display:flex;justify-content:space-between;align-items:center;padding-left:14px;background:var(--s2);font-size:12px;font-weight:600;flex:none}
+.wt i{display:inline-block;width:46px;text-align:center;color:var(--mut);font-style:normal}
+.wb{flex:1;display:flex;min-height:0}
+.side{width:206px;padding:14px 10px;background:var(--s);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;flex:none}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-weight:500;color:var(--mut);text-align:left}
+.nav:hover{background:var(--s2)}.nav.on{background:var(--acs);color:var(--ac);font-weight:600}
+.me-card{margin-top:auto;padding:10px 12px;border-radius:12px;background:var(--s2)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.main .head{padding:22px 28px 14px}.main .body{padding:0 28px 24px;scrollbar-width:thin}
+.card{background:var(--s);border:1px solid var(--line);border-radius:16px;padding:14px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.cols{display:block}.cols>*+*{margin-top:14px}
+.win .cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;align-items:start}.win .cols>*+*{margin-top:0}
+.win .narrow{max-width:640px}
+.lbl{font-weight:600;margin:6px 2px 0}
+.row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--s);border:1px solid var(--line);width:100%;text-align:left}
+.row.sel{border-color:var(--ac);background:var(--acs)}
+button.row:hover{border-color:var(--ac)}
+.m{flex:1;min-width:0}
+.m.w small{white-space:normal}.m b,.m small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ico{width:38px;height:38px;border-radius:10px;background:var(--s2);display:grid;place-items:center;flex:none;color:var(--ac)}
+.ico.in{background:var(--oks);color:var(--ok)}
+.row2{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 16px;border-radius:10px;background:var(--s2);font-weight:600}
+.btn:hover{filter:brightness(.96)}.btn.pri{background:var(--ac);color:var(--on)}.btn.sm{padding:6px 11px}.btn.ghost{color:var(--er)}
+.ib{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--mut);flex:none}.ib:hover{background:var(--s2)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.acts .btn{flex:1}
+.dock .list{display:flex;flex-direction:column;gap:8px}
+.track{height:8px;border-radius:4px;background:var(--s2);margin:10px 0 8px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--ac);transition:width .2s}.track i.ok{background:var(--ok)}
+.chips{display:flex;gap:6px;overflow:auto;padding:2px 0;scrollbar-width:none}
+.chip{padding:6px 13px;border-radius:99px;border:1px solid var(--line);background:var(--s);font-weight:500;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sw{width:46px;height:28px;border-radius:14px;background:var(--s2);border:1px solid var(--line);position:relative;flex:none;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--mut);transition:transform .15s,background .15s}
+.sw.on{background:var(--ac);border-color:var(--ac)}.sw.on::after{transform:translateX(18px);background:var(--on)}
+.url{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--s2);font-weight:600;font-variant-numeric:tabular-nums}
+.pin{font-size:20px;font-weight:700;letter-spacing:.25em;color:var(--ac);font-variant-numeric:tabular-nums}
+.req{background:var(--acs);border-color:var(--ac);margin-bottom:12px}
+.rx{background:var(--oks);border-color:var(--ok)}
+.empty{text-align:center;padding:36px 12px;color:var(--mut)}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.set:last-child{border:0}
+.set input{width:100%;max-width:180px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;text-align:right}
+.radar{position:relative;aspect-ratio:1;max-width:340px;margin:0 auto 6px}
+.ring,.ping{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
+.ring{border:1px solid var(--line)}
+.ping{width:100%;height:100%;border:2px solid var(--ac);opacity:0;animation:ping 3.4s ease-out infinite}
+@keyframes ping{from{transform:translate(-50%,-50%) scale(.08);opacity:.45}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+.you{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 6px var(--acs)}
+.node{position:absolute;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:var(--s);border:1.5px solid var(--line);display:grid;place-items:center;color:var(--ink);transition:border-color .15s,background .15s}
+.node:hover,.node.sel{border-color:var(--ac);background:var(--acs);color:var(--ac)}
+.node small{position:absolute;top:100%;margin-top:3px;white-space:nowrap;font-size:12px;color:var(--ink);font-weight:500}
+.mini{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--s);border-top:1px solid var(--line);flex:none}
+.drop{position:absolute;inset:0;z-index:5;display:none;place-items:center;background:color-mix(in srgb,var(--bg) 88%,transparent);padding:24px}
+.drop.on{display:grid}.drop div{width:100%;height:100%;border:2px dashed var(--ac);border-radius:18px;display:grid;place-content:center;text-align:center;gap:6px;color:var(--ac);background:var(--acs)}
+.drop b{font-size:22px;color:var(--ink)}
+.scrim{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:20px;z-index:20}.scrim.on{display:grid}
+.sheet{width:100%;max-width:400px;background:var(--s);border-radius:20px;padding:22px;border:1px solid var(--line)}
+.qr{width:168px;height:168px;display:block;margin:0 auto 14px;border-radius:12px;background:#fff;padding:8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:500;opacity:0;pointer-events:none;transition:.2s;z-index:30}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:480px){.phone{width:100%;height:760px}}
+</style></head>
+<body>
+<header class="top">
+  <b>SpeedShare</b>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <div class="seg" id="view"></div>
+    <button class="btn sm" id="themeBtn" onclick="A.theme()"></button>
+  </div>
+</header>
+<main class="stage" id="stage">
+  <section class="phone" aria-label="Android app"><div class="scr">
+    <div class="status"><span>2:24</span><span>Wi‑Fi · 92%</span></div>
+    <div class="head" id="ph-head"></div>
+    <div class="body" id="ph-body"></div>
+    <div id="ph-mini"></div>
+    <nav class="tabs" id="ph-tabs" aria-label="Main"></nav>
+  </div></section>
+  <section class="win" id="win" aria-label="Windows app">
+    <div class="wt"><span>SpeedShare</span><span><i>–</i><i>▢</i><i>✕</i></span></div>
+    <div class="wb">
+      <nav class="side" id="w-side" aria-label="Main"></nav>
+      <div class="main"><div class="head" id="w-head"></div><div class="body" id="w-body"></div><div id="w-mini"></div></div>
+    </div>
+    <div class="drop" id="drop"><div><b>Drop to add files</b><span>Then pick a device to send them to</span></div></div>
+  </section>
+</main>
+<div class="scrim" id="scrim" onclick="if(event.target===this)A.close()"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const I={nearby:'<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>',activity:'<path d="M7 7h12l-3-3M17 17H5l3 3"/>',browse:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',send:'<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>',down:'<path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/>',up:'<path d="M12 20V9m-5 4 5-5 5 5M5 4h14"/>',plus:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',back:'<path d="M15 5l-7 7 7 7"/>',qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v7M14 20h3"/>',play:'<path d="M7 4v16l13-8z" fill="currentColor"/>',pause:'<path d="M8 5v14M16 5v14"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',pc:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/>',music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',film:'<rect x="2" y="5" width="14" height="14" rx="2"/><path d="m22 7-6 4 6 4z"/>',image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-9 9"/>'};
+const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const $=s=>document.querySelector(s);
+const mk=()=>({tab:'nearby',files:[],sel:null,tx:null,af:'All',bf:'All',play:null,web:false});
+const S={dark:matchMedia('(prefers-color-scheme: dark)').matches,name:'Swift Falcon',listen:true,notif:true,share:true,port:8080,hist:true,vol:70,loop:false,shuf:false,os:'iOS',a:mk(),w:mk(),view:'both'};
+S.a.inc={from:'Navin’s PC',n:2,sz:'41 MB'};S.w.inc={from:'Pixel 9 Pro',n:3,sz:'41 MB'};
+const ME={a:{ip:'192.168.1.42',dev:'Pixel 8'},w:{ip:'192.168.1.105',dev:'Navin’s PC'}};
+const P={a:[{n:'Navin’s PC',os:'Windows 11',ip:'192.168.1.105',k:'pc',r:.4,a:-.7},{n:'iPad Air',os:'iPadOS',ip:'192.168.1.63',k:'phone',r:.62,a:2.4},{n:'MacBook Air',os:'macOS',ip:'192.168.1.77',k:'pc',r:.86,a:.8}],
+w:[{n:'Pixel 9 Pro',os:'Android 15',ip:'192.168.1.58',k:'phone',r:.4,a:-.7},{n:'iPad Air',os:'iPadOS',ip:'192.168.1.63',k:'phone',r:.62,a:2.4},{n:'MacBook Air',os:'macOS',ip:'192.168.1.77',k:'pc',r:.86,a:.8}]};
+const pool=[['Vacation_4K.mp4','248 MB','film'],['Pitch_deck.pdf','14 MB','file'],['IMG_0412.jpg','6.8 MB','image'],['Podcast_14.wav','68 MB','music']];
+const remote=[['PXL_101422.jpg','4.9 MB','Photos','image'],['Trip_notes.pdf','2.1 MB','Files','file'],['Midnight Horizon.mp3','8.7 MB','Music','music'],['Keynote_demo.mp4','142 MB','Video','film'],['Coastline_4K.mkv','310 MB','Video','film']];
+const hist=[{n:'Build_v2.apk',sz:'42.6 MB',d:'in',who:'Navin’s PC',t:'2 min ago'},{n:'UI_mockups.zip',sz:'118 MB',d:'in',who:'MacBook Air',t:'18 min ago'},{n:'Invoice_Dec.pdf',sz:'1.8 MB',d:'out',who:'Navin’s PC',t:'1 hr ago'},{n:'LoFi_mix.mp3',sz:'11.4 MB',d:'out',who:'iPad Air',t:'Yesterday'}];
+const TABS=[['nearby','Nearby'],['activity','Activity'],['browse','Browse']];
+const SUB={nearby:k=>S.listen?`Visible as ${S.name}`:'Hidden. Others can’t find you',activity:()=>'Everything you’ve sent and received',browse:()=>'Open files and media on nearby devices',settings:()=>'This device'};
+const TTL={nearby:'Nearby',activity:'Activity',browse:'Browse',settings:'Settings'};
+
+const sw=(k,l)=>`<button class="sw ${S[k]?'on':''}" role="switch" aria-checked="${!!S[k]}" aria-label="${l}" onclick="A.tog('${k}')"></button>`;
+const tot=f=>f.reduce((a,x)=>a+parseFloat(x[1]),0).toFixed(0);
+const rowFile=(f,i,k)=>`<div class="row"><span class="ico">${ic(f[2],18)}</span><div class="m"><b>${f[0]}</b><small>${f[1]}</small></div><button class="ib" aria-label="Remove ${f[0]}" onclick="A.rm('${k}',${i})">${ic('x',16)}</button></div>`;
+const radar=k=>{const s=S[k];return `<div class="radar" role="group" aria-label="Devices nearby">${[100,68,36].map(w=>`<div class="ring" style="width:${w}%;height:${w}%"></div>`).join('')}<div class="ping"></div><div class="you" title="You"></div>${P[k].map((p,i)=>`<button class="node ${s.sel===i?'sel':''}" style="left:${50+p.r*48*Math.cos(p.a)}%;top:${50+p.r*48*Math.sin(p.a)}%" onclick="A.pick('${k}',${i})" aria-label="${p.n}">${ic(p.k,20)}<small>${p.n}</small></button>`).join('')}</div>`};
+const dev=(p,i,k)=>`<button class="row ${S[k].sel===i?'sel':''}" onclick="A.pick('${k}',${i})"><span class="ico">${ic(p.k,20)}</span><div class="m"><b>${p.n}</b><small>${p.os} · ${p.ip}</small></div>${S[k].files.length?`<span style="color:var(--ac);font-weight:600">Send</span>`:''}</button>`;
+const dock=k=>{const s=S[k],t=s.tx,n=s.files.length;
+ if(t){const done=t.p>=100,to=P[k][t.to].n;return `<div class="card dock"><div class="row2"><b>${done?'Sent to ':'Sending to '}${to}</b><b>${t.p}%</b></div><div class="track"><i class="${done?'ok':''}" style="width:${t.p}%"></i></div><div class="row2 mut"><small>${done?t.n+' file'+(t.n>1?'s':'')+' · '+t.sz+' MB':t.nm[Math.min(t.n-1,Math.floor(t.p/(100/t.n)))]+' · '+(Math.min(t.n-1,Math.floor(t.p/(100/t.n)))+1)+' of '+t.n}</small><small>${done?'Done':'64 MB/s · '+Math.max(1,Math.ceil((100-t.p)*.0275))+'s left'}</small></div>${done?`<div class="acts"><button class="btn" onclick="A.add('${k}')">${ic('plus',16)} Send more</button></div>`:`<div class="acts"><button class="btn ghost" onclick="A.cancel('${k}')">Cancel</button></div>`}</div>`}
+ return `<div class="card dock">${n?`<div class="list">${s.files.map((f,i)=>rowFile(f,i,k)).join('')}</div><p class="mut" style="margin-top:10px">${n} file${n>1?'s':''} · ${tot(s.files)} MB. ${s.sel==null?'Tap a device to send.':''}</p>`:`<b>Send files</b><p class="mut">Add files, then tap a device to send them.</p>`}<div class="acts"><button class="btn" onclick="A.add('${k}')">${ic('plus',16)} Add files</button>${n&&s.sel!=null?`<button class="btn pri" onclick="A.send('${k}',${s.sel})">${ic('send',16)} Send to ${P[k][s.sel].n}</button>`:''}</div></div>`};
+const incoming=k=>{const r=S[k].inc;return `<div class="card req"><b>${r.from} wants to send ${r.n} files</b><p class="mut">${r.sz} · saved to Downloads/speedshare</p><div class="acts"><button class="btn" onclick="A.decline('${k}')">Decline</button><button class="btn pri" onclick="A.accept('${k}')">Accept</button></div></div>`};
+const rxCard=k=>{const x=S[k].rx,d=x.p>=100,cur=Math.min(x.n,Math.floor(x.p/(100/x.n))+1);return `<div class="card req rx"><div class="row2"><b>${d?'Received '+x.n+' files':'Receiving from '+x.from}</b><b>${x.p}%</b></div><div class="track"><i class="ok" style="width:${x.p}%"></i></div><div class="row2"><small>${d?'Saved to Downloads/speedshare':x.nm(cur-1)+' · file '+cur+' of '+x.n}</small><small>${d?'Done':'58 MB/s'}</small></div><div class="acts">${d?`<button class="btn" onclick="A.doneRx('${k}')">Dismiss</button><button class="btn pri" onclick="A.nav('${k}','activity');A.doneRx('${k}')">View in Activity</button>`:`<button class="btn ghost" onclick="A.cancelRx('${k}')">Cancel</button>`}</div></div>`};
+const rxRow=k=>{const x=S[k].rx;return `<div class="row" style="flex-wrap:wrap"><span class="ico in">${ic('down',18)}</span><div class="m"><b>${x.p>=100?'Received':'Receiving'} ${x.n} files</b><small>From ${x.from}</small></div><b>${x.p}%</b><div class="track" style="width:100%;margin:2px 0 0"><i class="ok" style="width:${x.p}%"></i></div></div>`};
+const hd=t=>`<div class="row2" style="margin-bottom:14px"><b style="font-size:18px">${t}</b><button class="ib" aria-label="Close" onclick="A.close()">${ic('x',18)}</button></div>`;
+const O={iOS:'Open Safari, enter the address, then tap a file to save it to Files.',Android:'Open Chrome, scan the code or enter the address.',Windows:'Open Edge or Chrome and paste the address.',macOS:'Open Safari or Chrome. Media can also open in VLC.',Linux:'Open any browser, or use wget or curl.'};
+const net=k=>`<div class="row" style="margin-top:8px"><span class="ico in">${ic('nearby',18)}</span><div class="m"><b>Wi‑Fi connected</b><small>${ME[k].ip} · port ${S.port}</small></div><button class="btn sm" onclick="A.hot()">No Wi‑Fi?</button></div>`;
+const manual=k=>`<div class="card"><b>Connect by IP</b><div class="url" style="padding:6px 6px 6px 12px"><input id="ip-${k}" placeholder="192.168.1.20" aria-label="IP address" style="flex:1;min-width:0;background:none;border:0;color:inherit;font:inherit;outline:none"><button class="btn sm pri" onclick="A.ip('${k}')">Connect</button></div></div>`;
+const share=k=>`<div class="card stack"><div class="row2"><div><b>Share this device</b><small style="display:block">Files and media, protected by a PIN</small></div>${sw('share','Share this device')}</div>${S.share?`<div class="row2"><small>PIN to unlock</small><span class="pin">4829</span></div><div class="url"><span>http://${ME[k].ip}:8082</span><button class="btn sm" onclick="A.qr('${k}')">${ic('qr',16)} QR code</button></div><div class="lbl">Connected now</div><div class="row"><span class="ico in">${ic('phone',18)}</span><div class="m"><b>${P[k][1].n}</b><small>Browsing Downloads · 14 requests</small></div></div>`:''}</div>`;
+const lock=k=>`<div class="cols"><div class="card stack"><b style="font-size:18px">Unlock ${P[k][0].n}</b><small>Ask the owner for the 4-digit PIN shown under Share this device.</small><input id="pin-${k}" inputmode="numeric" maxlength="4" placeholder="••••" aria-label="PIN" style="padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 22px 'Instrument Sans';letter-spacing:.4em;text-align:center"><button class="btn pri" onclick="A.unlock('${k}')">Unlock</button></div>${share(k)}</div>`;
+const web=k=>`<div class="card"><div class="row2"><div><b>Send to any browser</b><small style="display:block">No app needed on the other device</small></div>${sw('web','Browser sharing')}</div>${S.web?`<div class="url"><span>http://${ME[k].ip}:8085</span><button class="btn sm" onclick="A.qr('${k}')">${ic('qr',16)} QR code</button></div>`:''}</div>`;
+const V={
+nearby:k=>`${S[k].rx?rxCard(k):''}${S[k].inc?incoming(k):''}<div class="cols"><div>${radar(k)}${net(k)}</div><div class="stack">${dock(k)}<div class="lbl">Devices</div>${P[k].map((p,i)=>dev(p,i,k)).join('')}${web(k)}${manual(k)}</div></div>`,
+activity:k=>{const s=S[k],l=!S.hist?[]:hist.filter(h=>s.af==='All'||(s.af==='Sent'?h.d==='out':h.d==='in'));return `<div class="narrow stack"><div class="seg full" role="tablist">${['All','Sent','Received'].map(f=>`<button class="${s.af===f?'on':''}" onclick="S.${k}.af='${f}';R()">${f}</button>`).join('')}</div>${s.rx&&s.af!=='Sent'?rxRow(k):''}${l.length?l.map(h=>`<div class="row" role="button" tabindex="0" style="cursor:pointer" onclick="T('Opening ${h.n}')"><span class="ico ${h.d==='in'?'in':''}">${ic(h.d==='in'?'down':'up',18)}</span><div class="m"><b>${h.n}</b><small>${h.d==='in'?'From':'To'} ${h.who} · ${h.t}</small></div><small>${h.sz}</small></div>`).join(''):`<div class="empty">${S.hist?`Nothing here yet. Files you ${s.af==='Sent'?'send':'receive'} will show up here.`:'History is off. Turn on Save transfer history in Settings.'}</div>`}</div>`},
+browse:k=>S[k].un?V.bo(k):lock(k),
+bo:k=>{const s=S[k],dm={'Any time':99,'Today':0,'Last 7 days':7}[s.df||'Any time'],l=remote.filter((r,i)=>(s.bf==='All'||r[2]===s.bf)&&[0,3,9,1,5][i]<=dm);return `<div class="cols"><div class="stack"><div class="row2"><b>${P[k][0].n}</b><button class="btn sm" onclick="S.${k}.un=false;R()">Lock</button></div><small>Internal storage › DCIM › Camera</small><div class="chips">${['Any time','Today','Last 7 days'].map(f=>`<button class="chip ${(s.df||'Any time')===f?'on':''}" onclick="S.${k}.df='${f}';R()">${f}</button>`).join('')}</div><div class="chips">${['All','Photos','Music','Video','Files'].map(f=>`<button class="chip ${s.bf===f?'on':''}" onclick="S.${k}.bf='${f}';R()">${f}</button>`).join('')}</div>${l.length?'':'<div class="empty">No files in this range.</div>'}${l.map(r=>{const i=remote.indexOf(r),media=r[2]==='Music'||r[2]==='Video';return `<div class="row"><span class="ico">${ic(r[3],18)}</span><div class="m"><b>${r[0]}</b><small>${r[1]}</small></div>${media?`<button class="ib" aria-label="Play ${r[0]}" onclick="A.play('${k}',${i})">${ic(s.play===i?'pause':'play',18)}</button>`:''}<button class="ib" aria-label="Download ${r[0]}" onclick="T('Downloading ${r[0]}')">${ic('down',18)}</button></div>`}).join('')}</div>
+${share(k)}</div>`},
+settings:k=>`<div class="narrow card"><div class="set"><div><b>Device name</b><small style="display:block">How others see you</small></div><span style="display:flex;gap:6px;align-items:center"><input value="${S.name}" aria-label="Device name" oninput="S.name=this.value"><button class="btn sm" onclick="A.rand()">Shuffle</button></span></div><div class="set"><div><b>Receive files</b><small style="display:block">Stay visible so others can send</small></div>${sw('listen','Receive files')}</div><div class="set"><div><b>Dark theme</b></div><button class="sw ${S.dark?'on':''}" role="switch" aria-checked="${S.dark}" aria-label="Dark theme" onclick="A.theme()"></button></div><div class="set"><div><b>Transfer alerts</b><small style="display:block">Tell me when a transfer finishes</small></div>${sw('notif','Transfer alerts')}</div><div class="set"><div><b>Save to</b><small style="display:block">${k==='a'?'Downloads/speedshare':'C:\\Users\\Navin\\Downloads\\speedshare'}</small></div></div><div class="set"><div><b>Save transfer history</b><small style="display:block">Keep a list of sent and received files</small></div>${sw('hist','Save transfer history')}</div><div class="set"><div><b>Transfer port</b><small style="display:block">Use the same port on both devices</small></div><input type="number" value="${S.port}" aria-label="Transfer port" oninput="S.port=+this.value" style="max-width:90px"></div>${k==='a'?`<div class="set"><div><b>Battery</b><small style="display:block">Unrestricted. Transfers keep running when the screen locks</small></div><small style="color:var(--ok);font-weight:600">Granted</small></div>`:''}<div class="set"><div><b>Permissions</b><small style="display:block">Why SpeedShare asks for access</small></div><button class="btn sm" onclick="A.perms()">Review</button></div><div class="set"><div><b>About developer</b><small style="display:block">SpeedShare 3.0 · Navin Kumar Verma</small></div><button class="btn sm" onclick="A.dev()">View</button></div><div class="set"><div><b>Reset all settings</b><small style="display:block">Back to defaults</small></div><button class="btn sm ghost" onclick="A.reset()">Reset</button></div></div>`};
+const mini=(k,pad)=>{const s=S[k];if(s.play==null)return '';const r=remote[s.play];return `<div class="mini" style="padding-inline:${pad}px"><span class="ico">${ic(r[3],18)}</span><button class="m" style="text-align:left" onclick="A.player('${k}')" aria-label="Open player"><b>${r[0]}</b><small>Streaming from ${P[k][0].n}</small></button><button class="btn pri sm" onclick="A.play('${k}',${s.play})" aria-label="Pause">${ic('pause',16)}</button><button class="ib" aria-label="Stop" onclick="S.${k}.play=null;R()">${ic('x',16)}</button></div>`};
+function put(el,h){const t=el.scrollTop;el.innerHTML=h;el.scrollTop=t}
+function R(){
+ document.body.classList.toggle('dark',S.dark);
+ $('#themeBtn').textContent=S.dark?'Light theme':'Dark theme';
+ $('#view').innerHTML=[['both','Both'],['a','Android'],['w','Windows']].map(([v,l])=>`<button class="${S.view===v?'on':''}" onclick="S.view='${v}';$('#stage').className='stage'+('${v}'==='both'?'':' one-${v}');R()">${l}</button>`).join('');
+ let t=S.a.tab;
+ put($('#ph-head'),`<div>${t==='settings'?'':''}<h1>${TTL[t]}</h1><small>${SUB[t]('a')}</small></div><button class="ib" aria-label="${t==='settings'?'Back':'Settings'}" onclick="A.nav('a','${t==='settings'?'nearby':'settings'}')" style="background:var(--s2)">${ic(t==='settings'?'back':'settings',20)}</button>`);
+ put($('#ph-body'),V[t]('a'));
+ $('#ph-mini').innerHTML=mini('a',16);
+ $('#ph-tabs').innerHTML=TABS.map(([id,l])=>`<button class="tab ${t===id?'on':''}" onclick="A.nav('a','${id}')" ${t===id?'aria-current="page"':''}><span>${ic(id,22)}</span>${l}</button>`).join('');
+ t=S.w.tab;
+ $('#w-side').innerHTML=`<div style="padding:4px 12px 14px;font-weight:700;font-size:17px;letter-spacing:-.02em">SpeedShare</div>`+TABS.concat([['settings','Settings']]).map(([id,l])=>`<button class="nav ${t===id?'on':''}" onclick="A.nav('w','${id}')" ${t===id?'aria-current="page"':''}>${ic(id,19)}${l}</button>`).join('')+`<div class="me-card"><small>This PC</small><b style="display:block">${ME.w.dev}</b><small>${ME.w.ip}</small></div>`;
+ put($('#w-head'),`<div><h1>${TTL[t]}</h1><small>${SUB[t]('w')}</small></div>`);
+ put($('#w-body'),V[t]('w'));
+ $('#w-mini').innerHTML=mini('w',28);
+}
+let tt;function T(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)}
+const A={
+ nav(k,t){S[k].tab=t;R()},
+ theme(){S.dark=!S.dark;R()},
+ tog(x){S[x]=!S[x];R()},
+ add(k){const s=S[k];if(s.tx&&s.tx.p>=100)s.tx=null;if(s.tx)return T('Wait for the current transfer to finish');s.files.push(pool[s.files.length%4]);R()},
+ rm(k,i){S[k].files.splice(i,1);R()},
+ pick(k,i){const s=S[k];if(s.tx&&s.tx.p<100)return T('Wait for the current transfer to finish');s.tx=null;s.sel=i;s.files.length?A.send(k,i):(R(),T('Add files first, then tap a device'))},
+ send(k,i){const s=S[k];if(!s.files.length)return;const f=s.files.slice();s.tx={to:i,n:f.length,sz:tot(f),p:0,nm:f.map(x=>x[0])};s.files=[];s.sel=null;clearInterval(s.tm);
+  s.tm=setInterval(()=>{s.tx.p=Math.min(100,s.tx.p+8);if(s.tx.p>=100){clearInterval(s.tm);f.forEach(x=>hist.unshift({n:x[0],sz:x[1],d:'out',who:P[k][i].n,t:'Just now'}));if(S.notif)T('Sent '+f.length+' file'+(f.length>1?'s':'')+' to '+P[k][i].n)}R()},220);R()},
+ cancel(k){const s=S[k];clearInterval(s.tm);s.tx=null;R();T('Transfer cancelled')},
+ accept(k){const s=S[k],r=s.inc,nm=i=>['Photo_','Clip_','Notes_'][i%3]+(i+1)+'.'+['jpg','mp4','pdf'][i%3];s.inc=null;s.rx={from:r.from,n:r.n,sz:r.sz,p:0,nm};clearInterval(s.rt);
+  s.rt=setInterval(()=>{s.rx.p=Math.min(100,s.rx.p+6);if(s.rx.p>=100){clearInterval(s.rt);for(let i=r.n-1;i>=0;i--)hist.unshift({n:nm(i),sz:'~'+Math.round(parseFloat(r.sz)/r.n)+' MB',d:'in',who:r.from,t:'Just now'});if(S.notif)T('Received '+r.n+' files from '+r.from)}R()},240);R()},
+ cancelRx(k){const s=S[k];clearInterval(s.rt);s.rx=null;R();T('Receiving cancelled')},
+ doneRx(k){S[k].rx=null;R()},
+ decline(k){S[k].inc=null;R()},
+ play(k,i){const s=S[k];s.play=s.play===i?null:i;R()},
+ qr(k){let c='';const n=21,h=(x,y)=>((x*73856093)^(y*19349663)^(x*y*83492791))%7<3;for(let y=0;y<n;y++)for(let x=0;x<n;x++){const f=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);if(f){const lx=x%14,ly=y%14,on=lx===0||lx===6||ly===0||ly===6||(lx>1&&lx<5&&ly>1&&ly<5);if(on)c+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}else if(h(x,y))c+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+  $('#sheet').innerHTML=`<div class="row2" style="margin-bottom:14px"><b style="font-size:18px">Open in a browser</b><button class="ib" aria-label="Close" onclick="A.close()">${ic('x',18)}</button></div><svg class="qr" viewBox="0 0 21 21" fill="#0E1726" aria-label="QR code">${c}</svg><div class="url" style="justify-content:center">http://${ME[k].ip}:8085</div><div class="chips" style="margin-top:12px">${Object.keys(O).map(o=>`<button class="chip ${S.os===o?'on':''}" onclick="S.os='${o}';A.qr('${k}')">${o}</button>`).join('')}</div><p class="mut" style="margin-top:8px">${O[S.os]} Both devices need the same Wi‑Fi or hotspot.</p>`;
+  $('#scrim').classList.add('on');$('#sheet button').focus()},
+ sheet(h){$('#sheet').innerHTML=h;$('#scrim').classList.add('on');const b=$('#sheet button');b&&b.focus()},
+ ip(k){const v=$('#ip-'+k).value.trim();if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(v))return T('Enter a valid IP, like 192.168.1.20');T('Connected to '+v)},
+ unlock(k){if($('#pin-'+k).value==='4829'){S[k].un=true;R();T('Unlocked')}else T('Wrong PIN. This demo uses 4829')},
+ rand(){const n=['Swift Falcon 42','Neon Lynx 19','Cobalt Wolf 07','Apex Otter 88'];S.name=n[Math.floor(Math.random()*n.length)];R()},
+ reset(){Object.assign(S,{name:'Swift Falcon',listen:true,notif:true,share:true,hist:true,port:8080,dark:false});R();T('Settings reset')},
+ hot(){A.sheet(hd('No Wi‑Fi? Use a hotspot')+`<div class="stack">${['Turn on the hotspot on one device.','Connect the other device to it.','Open SpeedShare on both. They find each other automatically.'].map((t,i)=>`<div class="row"><span class="ico">${i+1}</span><div class="m w"><small style="color:var(--ink)">${t}</small></div></div>`).join('')}</div><p class="mut" style="margin:12px 0">Hotspot transfers don’t use mobile data.</p><button class="btn pri" style="width:100%" onclick="T('Opening hotspot settings');A.close()">Open hotspot settings</button>`)},
+ perms(){A.sheet(hd('Why we ask for access')+`<div class="stack">${[['Nearby devices','Finds other devices on your network.'],['Storage','Reads files you send and saves files you receive.'],['Unrestricted battery','Keeps transfers running when the screen locks.']].map(p=>`<div class="row"><div class="m w"><b>${p[0]}</b><small>${p[1]}</small></div></div>`).join('')}</div><p class="mut" style="margin-top:12px">Everything stays on your local network.</p>`)},
+ dev(){A.sheet(hd('About developer')+`<div class="stack"><b style="font-size:17px">Navin Kumar Verma</b><small>Flutter developer and creator of SpeedShare</small>${[['Email','kumarnavinverma7@gmail.com'],['GitHub','@navin280123'],['LinkedIn','in/navin-kumar-verma'],['Instagram','Open profile']].map(p=>`<div class="row"><div class="m"><b>${p[0]}</b><small>${p[1]}</small></div></div>`).join('')}</div>`)},
+ player(k){const s=S[k],r=remote[s.play];if(!r)return;A.sheet(hd('Now playing')+`<div class="ico" style="width:100%;height:120px;border-radius:16px">${ic(r[3],40)}</div><b style="display:block;margin-top:14px">${r[0]}</b><small>Streaming from ${P[k][0].n} · ${r[1]}</small><div class="track"><i style="width:42%"></i></div><div class="chips" style="margin:8px 0"><button class="chip ${S.loop?'on':''}" onclick="S.loop=!S.loop;A.player('${k}')">Loop</button><button class="chip ${S.shuf?'on':''}" onclick="S.shuf=!S.shuf;A.player('${k}')">Shuffle</button></div><label class="row2"><small>Volume</small><input type="range" value="${S.vol}" oninput="S.vol=+this.value" aria-label="Volume" style="flex:1;accent-color:var(--ac)"></label><div class="acts"><button class="btn" onclick="T('Opening in VLC')">Open in VLC</button><button class="btn pri" onclick="A.play('${k}',${s.play});A.close()">Stop</button></div>${r[2]==='Video'?'<p class="mut" style="margin-top:10px">Keys: ← → seek, ↑ ↓ show controls, Esc exit.</p>':''}`)},
+ close(){$('#scrim').classList.remove('on')}
+};
+addEventListener('keydown',e=>{if(e.key==='Escape')A.close()});
+const win=$('#win'),drop=$('#drop');
+win.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('on')});
+drop.addEventListener('dragleave',e=>{if(e.target===drop||!drop.contains(e.relatedTarget))drop.classList.remove('on')});
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('on');const s=S.w;if(s.tx&&s.tx.p>=100)s.tx=null;[...e.dataTransfer.files].forEach(f=>s.files.push([f.name,(f.size/1048576).toFixed(1)+' MB','file']));s.tab='nearby';R();T('Added to your send list')});
+R();
+</script>
+</body></html>

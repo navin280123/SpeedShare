@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:speedsharemob/theme/speedshare_theme.dart';
+import 'package:speedsharemob/widgets/speedshare_components.dart';
 
 class SpeedShareAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -19,52 +21,37 @@ class SpeedShareAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 8);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 10);
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final c = context.ss;
     return AppBar(
       elevation: 0,
-      backgroundColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      backgroundColor: c.bg,
       centerTitle: false,
       automaticallyImplyLeading: false,
       leading: showBackButton
-          ? IconButton(
-              icon: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: 20,
-                color: isDark ? Colors.white : Colors.black87,
+          ? Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: SsIconButton(
+                icon: Icons.arrow_back_rounded,
+                backgroundColor: c.surface2,
+                color: c.ink,
+                onPressed: onBackPressed ?? () => Navigator.maybePop(context),
               ),
-              onPressed: onBackPressed ?? () => Navigator.maybePop(context),
             )
           : null,
       title: Row(
         children: [
           if (icon != null) ...[
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF4E6AF3), Color(0xFF2AB673)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF4E6AF3).withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Icon(
-                icon,
-                size: 20,
-                color: Colors.white,
-              ),
+            SsIconBox(
+              icon: icon!,
+              size: 38,
+              iconSize: 20,
+              backgroundColor: c.accentSoft,
+              iconColor: c.accent,
             ),
             const SizedBox(width: 12),
           ],
@@ -76,19 +63,19 @@ class SpeedShareAppBar extends StatelessWidget implements PreferredSizeWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Poppins',
-                    color: isDark ? Colors.white : const Color(0xFF1E1E1E),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.5,
+                    color: c.ink,
                   ),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty)
                   Text(
                     subtitle!,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w400,
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                      color: c.muted,
                     ),
                   ),
               ],

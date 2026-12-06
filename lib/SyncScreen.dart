@@ -22,24 +22,8 @@ import 'package:speedsharemob/BackgroundService.dart';
 import 'package:speedsharemob/WebPortalHtml.dart';
 import 'package:speedsharemob/DeviceAccessGuideModal.dart';
 import 'package:speedsharemob/NetworkHelper.dart';
-
-enum SyncTabMode { connect, sync }
-
-class ConnectedClient {
-  final String ip;
-  final String name;
-  DateTime lastActive;
-  String lastAction;
-  int requestCount;
-
-  ConnectedClient({
-    required this.ip,
-    required this.name,
-    required this.lastActive,
-    required this.lastAction,
-    this.requestCount = 1,
-  });
-}
+import 'package:speedsharemob/models/browse_models.dart';
+export 'package:speedsharemob/models/browse_models.dart';
 
 class SyncScreen extends StatefulWidget {
   const SyncScreen({super.key});
@@ -4009,72 +3993,6 @@ class SyncScreenState extends State<SyncScreen> with TickerProviderStateMixin {
       return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
     }
   }
-}
-
-// Data models for mobile sync
-class SyncDevice {
-  final String name;
-  final String ip;
-  final int port;
-  final String accessCode;
-  final List<String> capabilities;
-  final DateTime lastSeen;
-
-  SyncDevice({
-    required this.name,
-    required this.ip,
-    required this.port,
-    required this.accessCode,
-    required this.capabilities,
-    required this.lastSeen,
-  });
-}
-
-class RemoteFileInfo {
-  final String name;
-  final String path;
-  final bool isDirectory;
-  final int size;
-  final DateTime modified;
-  final String type;
-
-  RemoteFileInfo({
-    required this.name,
-    required this.path,
-    required this.isDirectory,
-    required this.size,
-    required this.modified,
-    required this.type,
-  });
-
-  factory RemoteFileInfo.fromJson(Map<String, dynamic> json) {
-    return RemoteFileInfo(
-      name: json['name'],
-      path: json['path'],
-      isDirectory: json['isDirectory'],
-      size: json['size'],
-      modified: DateTime.parse(json['modified']),
-      type: json['type'],
-    );
-  }
-}
-
-class DownloadTask {
-  final RemoteFileInfo file;
-  final String savePath;
-  double progress;
-  String status; // 'Starting', 'Receiving', 'Completed', 'Failed'
-  int receivedBytes;
-  int totalBytes;
-
-  DownloadTask({
-    required this.file,
-    required this.savePath,
-    required this.progress,
-    required this.status,
-    this.receivedBytes = 0,
-    this.totalBytes = 0,
-  });
 }
 
 /// A single tappable breadcrumb chip in the sync file browser navigation bar.

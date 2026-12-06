@@ -1,15 +1,27 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:lottie/lottie.dart';
+import 'dart:io';
+import 'dart:math' as math;
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:speedsharemob/FileSenderScreen.dart';
-import 'package:speedsharemob/ReceiveScreen.dart';
-import 'package:speedsharemob/SettingsScreen.dart';
-import 'package:speedsharemob/SyncScreen.dart';
-import 'package:speedsharemob/StreamScreen.dart';
-import 'package:speedsharemob/DeviceNameManager.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:open_file/open_file.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speedsharemob/PermissionManager.dart';
 import 'package:speedsharemob/SharedContentService.dart';
+import 'package:speedsharemob/screens/activity_screen.dart';
+import 'package:speedsharemob/screens/browse_screen.dart';
+import 'package:speedsharemob/screens/nearby_screen.dart';
+import 'package:speedsharemob/screens/settings_screen_view.dart';
+import 'package:speedsharemob/services/browse_engine.dart';
+import 'package:speedsharemob/services/nearby_engine.dart';
+import 'package:speedsharemob/services/settings_controller.dart';
+import 'package:speedsharemob/services/transfer_history_service.dart';
+import 'package:speedsharemob/theme/speedshare_theme.dart';
+import 'package:speedsharemob/widgets/app_tour_overlay.dart';
+import 'package:speedsharemob/widgets/audio_mini_player.dart';
+import 'package:speedsharemob/widgets/speedshare_components.dart';
+
+enum AppTab { nearby, activity, browse, settings }
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -18,565 +30,710 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen>
-    with SingleTickerProviderStateMixin {
-  int _selectedIndex = 0;
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-  String computerName = '';
-  final GlobalKey<FileSenderScreenState> _fileSenderKey =
-      GlobalKey<FileSenderScreenState>();
-  StreamSubscription<List<String>>? _sharedFilesSub;
-  bool _isWindowDragging = false;
+class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
+  final SettingsController _settings = SettingsController();
+  final TransferHistoryService _history = TransferHistoryService();
+  final NearbyEngine _nearby = NearbyEngine();
+  final BrowseEngine _browse = BrowseEngine();
 
-  final List<Map<String, dynamic>> _navigationOptions = [
-    {'title': 'Home', 'icon': Icons.home_rounded},
-    {'title': 'Send', 'icon': Icons.send_rounded},
-    {'title': 'Receive', 'icon': Icons.download_rounded},
-    {'title': 'Sync', 'icon': Icons.sync_rounded},
-    {'title': 'Stream', 'icon': Icons.play_circle_fill_rounded},
-    {'title': 'Settings', 'icon': Icons.settings_rounded},
-  ];
+  final AppTourTargets _tourTargets = AppTourTargets();
+
+  late final PageController _pageController;
+  AppTab _activeTab = AppTab.nearby;
+  int? _programmaticTargetPage;
+  bool? _lastIsDesktop;
+  bool _isWindowDragging = false;
+  bool _showTour = false;
+  bool _checkedStartupFlow = false;
+
+  StreamSubscription<List<String>>? _sharedFilesSub;
+  StreamSubscription<NearbyToastEvent>? _nearbyToastSub;
+  StreamSubscription<BrowseToastEvent>? _browseToastSub;
 
   @override
   void initState() {
     super.initState();
-    _getComputerName();
+    WidgetsBinding.instance.addObserver(this);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      PermissionManager().showPermissionRationaleDialog(context);
+      _runHomeStartupFlow();
     });
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 400),
-      vsync: this,
-    );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-    );
+    _initEngines();
 
-    _animationController.forward();
-
-    // Check if initial files were passed
-    final pending = SharedContentService().pendingFiles;
-    if (pending.isNotEmpty) {
-      _selectedIndex = 1;
+    if (SharedContentService().pendingFiles.isNotEmpty) {
+      _activeTab = AppTab.nearby;
     }
+    _pageController = PageController(initialPage: _activeTab.index);
 
-    // Listen for incoming files from system sharing or CLI or drops
     _sharedFilesSub = SharedContentService().onFilesReceived.listen((paths) {
       if (mounted && paths.isNotEmpty) {
-        setState(() {
-          _selectedIndex = 1; // Switch to Send Screen
-        });
-        _fileSenderKey.currentState?.loadFilesFromPaths(paths);
+        _selectTab(AppTab.nearby);
+        _nearby.loadFilesFromPaths(paths, append: true);
       }
     });
+
+    _nearbyToastSub = _nearby.toasts.listen((ev) {
+      if (!mounted) return;
+      showSpeedShareToast(
+        context,
+        ev.message,
+        isError: ev.isError,
+        actionLabel: ev.openFilePath != null ? 'Open' : null,
+        onAction: ev.openFilePath != null
+            ? () => OpenFile.open(ev.openFilePath!)
+            : null,
+      );
+    });
+
+    _browseToastSub = _browse.toasts.listen((ev) {
+      if (!mounted) return;
+      showSpeedShareToast(context, ev.message, isError: ev.isError);
+    });
+  }
+
+  Future<void> _initEngines() async {
+    await _settings.load();
+    await _history.load(downloadPath: _settings.downloadPath);
+    await _nearby.initialize();
+    await _browse.initialize();
+  }
+
+  Future<void> _runHomeStartupFlow() async {
+    if (_checkedStartupFlow || !mounted) return;
+    _checkedStartupFlow = true;
+    final prefs = await SharedPreferences.getInstance();
+    final completed = prefs.getBool(kOnboardingCompletedKey) ?? false;
+    if (!mounted) return;
+    if (!completed) {
+      setState(() => _showTour = true);
+      return;
+    }
+    await _requestPermissionsOnHomePage();
+  }
+
+  Future<void> _requestPermissionsOnHomePage() async {
+    if (!mounted || _activeTab != AppTab.nearby) return;
+    await PermissionManager().showPermissionRationaleDialog(context);
+  }
+
+  Future<void> _completeTour() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kOnboardingCompletedKey, true);
+    if (!mounted) return;
+    setState(() => _showTour = false);
+    await _selectTab(AppTab.nearby);
+    if (mounted) {
+      await _requestPermissionsOnHomePage();
+    }
+  }
+
+  void _replayTour() {
+    _selectTab(AppTab.nearby);
+    setState(() => _showTour = true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _nearby.handleLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      _settings.refreshLocalIp();
+      _settings.refreshBatteryStatus();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sharedFilesSub?.cancel();
-    _animationController.dispose();
+    _nearbyToastSub?.cancel();
+    _browseToastSub?.cancel();
+    _pageController.dispose();
+    _nearby.dispose();
+    _browse.dispose();
     super.dispose();
   }
 
-  void _getComputerName() async {
-    try {
-      final name = await DeviceNameManager.getDeviceName();
-      if (mounted) {
-        setState(() {
-          computerName = name;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          computerName = 'SpeedShare Device';
-        });
+  Future<void> _selectTab(AppTab tab) async {
+    if (_activeTab != tab) {
+      setState(() => _activeTab = tab);
+    }
+    if (_pageController.hasClients &&
+        _pageController.page?.round() != tab.index) {
+      _programmaticTargetPage = tab.index;
+      try {
+        await _pageController.animateToPage(
+          tab.index,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+        );
+      } finally {
+        if (_programmaticTargetPage == tab.index) {
+          _programmaticTargetPage = null;
+        }
       }
     }
   }
 
+  void _onMobilePageChanged(int index) {
+    if (_programmaticTargetPage != null && index != _programmaticTargetPage) {
+      return;
+    }
+    _programmaticTargetPage = null;
+    final nextTab = AppTab.values[index];
+    if (_activeTab != nextTab) {
+      setState(() => _activeTab = nextTab);
+    }
+  }
+
+  Future<void> _onCenterSendAction() async {
+    if (_activeTab != AppTab.nearby && _nearby.selectedFiles.isNotEmpty) {
+      await _selectTab(AppTab.nearby);
+      return;
+    }
+    await _selectTab(AppTab.nearby);
+    if (!_nearby.isSending && !_nearby.isConnecting) {
+      await _nearby.pickFiles(append: true);
+    }
+  }
+
+  String _deviceLabel() {
+    if (kIsWeb) return 'This device';
+    if (Platform.isMacOS) return 'This Mac';
+    if (Platform.isWindows) return 'This PC';
+    if (Platform.isLinux) return 'This Linux';
+    if (Platform.isIOS) return 'This iPhone';
+    if (Platform.isAndroid) return 'This phone';
+    return 'This device';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final body = IndexedStack(
-      index: _selectedIndex,
-      children: [
-        _buildHomeScreen(), // Index 0: Home Screen
-        FileSenderScreen(key: _fileSenderKey), // Index 1: Send
-        const ReceiveScreen(), // Index 2: Receive
-        const SyncScreen(), // Index 3: Sync
-        const StreamScreen(), // Index 4: Stream
-        const SettingsScreen(), // Index 5: Settings
-      ],
-    );
-
+    final c = context.ss;
     return DropTarget(
-      onDragEntered: (detail) {
-        setState(() {
-          _isWindowDragging = true;
-        });
-      },
-      onDragExited: (detail) {
-        setState(() {
-          _isWindowDragging = false;
-        });
-      },
+      onDragEntered: (_) => setState(() => _isWindowDragging = true),
+      onDragExited: (_) => setState(() => _isWindowDragging = false),
       onDragDone: (detail) {
-        setState(() {
-          _isWindowDragging = false;
-        });
+        setState(() => _isWindowDragging = false);
         final paths = detail.files
             .map((f) => f.path)
             .where((p) => p.isNotEmpty)
             .toList();
         if (paths.isNotEmpty) {
           SharedContentService().emitFiles(paths);
-          setState(() {
-            _selectedIndex = 1;
-          });
-          _fileSenderKey.currentState?.loadFilesFromPaths(paths);
+          _selectTab(AppTab.nearby);
+          _nearby.loadFilesFromPaths(paths, append: true);
+          showSpeedShareToast(context, 'Added to your send list');
         }
       },
       child: Stack(
         children: [
           Scaffold(
-            body: LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth >= 600) {
-                  // Desktop / Tablet layout
-                  return Row(
-                    children: [
-                      NavigationRail(
-                        selectedIndex: _selectedIndex,
-                        onDestinationSelected: (index) {
-                          setState(() {
-                            _selectedIndex = index;
-                          });
-                        },
-                        labelType: NavigationRailLabelType.all,
-                        destinations:
-                            _navigationOptions
-                                .map(
-                                  (option) => NavigationRailDestination(
-                                    icon: Icon(option['icon']),
-                                    label: Text(option['title']),
+            backgroundColor: c.bg,
+            body: ListenableBuilder(
+              listenable: Listenable.merge([
+                _settings,
+                _history,
+                _nearby,
+                _browse,
+              ]),
+              builder: (context, _) {
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isDesktop = constraints.maxWidth >= 720;
+                    if (_lastIsDesktop == true &&
+                        !isDesktop &&
+                        _activeTab != AppTab.nearby) {
+                      final targetIndex = _activeTab.index;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted &&
+                            _pageController.hasClients &&
+                            _pageController.page?.round() != targetIndex) {
+                          _pageController.jumpToPage(targetIndex);
+                        }
+                      });
+                    }
+                    _lastIsDesktop = isDesktop;
+
+                    if (isDesktop) {
+                      final page = _buildPage(
+                        _activeTab,
+                        isDesktopShell: true,
+                      );
+                      return Row(
+                        children: [
+                          _buildDesktopSidebar(context),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Expanded(child: page),
+                                AudioMiniPlayerBar(
+                                  engine: _browse,
+                                  horizontalPadding: 28,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+
+                    final mq = MediaQuery.of(context);
+                    final hasAudio = _browse.currentAudioItem != null;
+                    final bottomBarClearance =
+                        62.0 + mq.padding.bottom + (hasAudio ? 68.0 : 0.0);
+
+                    // Mobile / compact layout: overlay notched bar + mini player cleanly over PageView
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          child: MediaQuery(
+                            data: mq.copyWith(
+                              padding: mq.padding.copyWith(
+                                bottom: mq.padding.bottom + bottomBarClearance,
+                              ),
+                            ),
+                            child: SafeArea(
+                              bottom: false,
+                              child: PageView(
+                                controller: _pageController,
+                                onPageChanged: _onMobilePageChanged,
+                                children: [
+                                  _buildPage(
+                                    AppTab.nearby,
+                                    isDesktopShell: false,
                                   ),
-                                )
-                                .toList(),
-                        backgroundColor:
-                            Theme.of(
-                              context,
-                            ).bottomNavigationBarTheme.backgroundColor,
-                        selectedIconTheme: IconThemeData(
-                          color:
-                              Theme.of(
-                                context,
-                              ).bottomNavigationBarTheme.selectedItemColor,
+                                  _buildPage(
+                                    AppTab.activity,
+                                    isDesktopShell: false,
+                                  ),
+                                  _buildPage(
+                                    AppTab.browse,
+                                    isDesktopShell: false,
+                                  ),
+                                  _buildPage(
+                                    AppTab.settings,
+                                    isDesktopShell: false,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                        unselectedIconTheme: IconThemeData(
-                          color:
-                              Theme.of(
-                                context,
-                              ).bottomNavigationBarTheme.unselectedItemColor,
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (hasAudio)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: AudioMiniPlayerBar(
+                                    engine: _browse,
+                                    horizontalPadding: 16,
+                                  ),
+                                ),
+                              _buildMobileBottomTabs(context),
+                            ],
+                          ),
                         ),
-                        selectedLabelTextStyle: TextStyle(
-                          color:
-                              Theme.of(
-                                context,
-                              ).bottomNavigationBarTheme.selectedItemColor,
-                        ),
-                        unselectedLabelTextStyle: TextStyle(
-                          color:
-                              Theme.of(
-                                context,
-                              ).bottomNavigationBarTheme.unselectedItemColor,
-                        ),
-                      ),
-                      VerticalDivider(
-                        thickness: 1,
-                        width: 1,
-                        color: Colors.grey.withValues(alpha: 0.2),
-                      ),
-                      Expanded(child: body),
-                    ],
-                  );
-                } else {
-                  // Mobile layout
-                  return body;
-                }
+                      ],
+                    );
+                  },
+                );
               },
             ),
-            bottomNavigationBar:
-                MediaQuery.of(context).size.width >= 600
-                    ? const SizedBox.shrink() // Hide on desktop
-                    : BottomNavigationBar(
-                      currentIndex: _selectedIndex,
-                      onTap: (index) {
-                        setState(() {
-                          _selectedIndex = index;
-                        });
-                      },
-                      items:
-                          _navigationOptions
-                              .map(
-                                (option) => BottomNavigationBarItem(
-                                  icon: Icon(option['icon']),
-                                  label: option['title'],
-                                ),
-                              )
-                              .toList(),
-                    ),
           ),
-          if (_isWindowDragging) _buildDragAndDropOverlay(),
+          if (_showTour)
+            AppTourOverlay(
+              targets: _tourTargets,
+              onStepTabChanged: (tabIdx) {
+                if (tabIdx >= 0 && tabIdx < AppTab.values.length) {
+                  _selectTab(AppTab.values[tabIdx]);
+                }
+              },
+              onRadarScanDemo: () => _nearby.startScanning(clearExisting: false),
+              onComplete: _completeTour,
+            ),
+          if (_isWindowDragging) _buildDragOverlay(context),
         ],
       ),
     );
   }
 
-  Widget _buildDragAndDropOverlay() {
-    return Positioned.fill(
-      child: Material(
-        color: Colors.black.withValues(alpha: 0.65),
-        child: Container(
-          margin: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF4E6AF3).withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: const Color(0xFF4E6AF3),
-              width: 3,
-              style: BorderStyle.solid,
-            ),
-          ),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+  Widget _buildPage(AppTab tab, {required bool isDesktopShell}) {
+    switch (tab) {
+      case AppTab.nearby:
+        return NearbyScreen(
+          engine: _nearby,
+          settings: _settings,
+          isDesktopShell: isDesktopShell,
+          onOpenActivity: () => _selectTab(AppTab.activity),
+          radarKey: _tourTargets.radarKey,
+          sendDockKey: _tourTargets.sendDockKey,
+          webShareKey: _tourTargets.webShareKey,
+        );
+      case AppTab.activity:
+        return ActivityScreen(
+          history: _history,
+          nearbyEngine: _nearby,
+          settings: _settings,
+          isDesktopShell: isDesktopShell,
+          filterBarKey: _tourTargets.activityFilterKey,
+        );
+      case AppTab.browse:
+        return BrowseScreen(
+          engine: _browse,
+          settings: _settings,
+          isDesktopShell: isDesktopShell,
+          shareHeaderKey: _tourTargets.browseShareKey,
+        );
+      case AppTab.settings:
+        return SettingsScreenView(
+          settings: _settings,
+          isDesktopShell: isDesktopShell,
+          onReplayTour: _replayTour,
+        );
+    }
+  }
+
+  Widget _buildDesktopSidebar(BuildContext context) {
+    final c = context.ss;
+    const items = [
+      (AppTab.nearby, 'Nearby', Icons.wifi_tethering_rounded),
+      (AppTab.activity, 'Activity', Icons.swap_horiz_rounded),
+      (AppTab.browse, 'Browse', Icons.folder_outlined),
+      (AppTab.settings, 'Settings', Icons.settings_outlined),
+    ];
+
+    return Container(
+      width: 212,
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(right: BorderSide(color: c.line, width: 1)),
+      ),
+      padding: const EdgeInsets.fromLTRB(10, 14, 10, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+            child: Row(
               children: [
-                Container(
-                  width: 90,
-                  height: 90,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4E6AF3),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF4E6AF3).withValues(alpha: 0.5),
-                        blurRadius: 20,
-                        spreadRadius: 4,
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.file_upload_rounded,
-                    size: 48,
-                    color: Colors.white,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(7),
+                  child: Image.asset(
+                    'assets/icon.png',
+                    width: 22,
+                    height: 22,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        Icon(Icons.bolt_rounded, color: c.accent, size: 22),
                   ),
                 ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Drop Files to Send with SpeedShare',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Poppins',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Release to immediately prepare files for transfer',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    fontSize: 14,
-                    fontFamily: 'Poppins',
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'SpeedShare',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.35,
+                      color: c.ink,
+                    ),
                   ),
                 ),
               ],
             ),
+          ),
+          for (final item in items) ...[
+            _SidebarNavButton(
+              label: item.$2,
+              icon: item.$3,
+              selected: _activeTab == item.$1,
+              onTap: () => _selectTab(item.$1),
+            ),
+            const SizedBox(height: 4),
+          ],
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: c.surface2,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _deviceLabel(),
+                  style: TextStyle(fontSize: 12, color: c.muted),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _settings.deviceName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: c.ink,
+                  ),
+                ),
+                Text(
+                  _settings.localIp.isNotEmpty
+                      ? _settings.localIp
+                      : 'No local network',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: c.muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileBottomTabs(BuildContext context) {
+    final c = context.ss;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bottomSafe = MediaQuery.paddingOf(context).bottom;
+    const double topProtrusion = 22.0;
+    const double barBodyHeight = 62.0;
+    const double buttonSize = 52.0;
+    final totalHeight = topProtrusion + barBodyHeight + bottomSafe;
+    final queuedCount = _nearby.selectedFiles.length;
+    final isTransferBusy = _nearby.isSending || _nearby.isConnecting;
+
+    return SizedBox(
+      height: totalHeight,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          // Curved notched bar surface + upward soft elevation + top hairline
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _NotchedBottomBarPainter(
+                fillColor: c.surface,
+                borderColor: c.line,
+                shadowColor: isDark
+                    ? Colors.black.withValues(alpha: 0.45)
+                    : Colors.black.withValues(alpha: 0.10),
+                topY: topProtrusion,
+                centerButtonCenterY: buttonSize / 2,
+                notchRadius: (buttonSize / 2) + 6.0,
+              ),
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: topProtrusion,
+                  bottom: bottomSafe,
+                  left: 6,
+                  right: 6,
+                ),
+                child: Row(
+                  children: [
+                    _buildBottomTabItem(
+                      context,
+                      tab: AppTab.nearby,
+                      label: 'Nearby',
+                      icon: Icons.wifi_tethering_rounded,
+                      activeIcon: Icons.wifi_tethering_rounded,
+                    ),
+                    _buildBottomTabItem(
+                      context,
+                      tab: AppTab.activity,
+                      label: 'Activity',
+                      icon: Icons.swap_horiz_rounded,
+                      activeIcon: Icons.swap_horiz_rounded,
+                    ),
+                    const SizedBox(width: 74),
+                    _buildBottomTabItem(
+                      context,
+                      tab: AppTab.browse,
+                      label: 'Browse',
+                      icon: Icons.folder_outlined,
+                      activeIcon: Icons.folder_rounded,
+                    ),
+                    _buildBottomTabItem(
+                      context,
+                      tab: AppTab.settings,
+                      label: 'Settings',
+                      icon: Icons.settings_outlined,
+                      activeIcon: Icons.settings_rounded,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Center floating action button cradled by the notch
+          Positioned(
+            top: 0,
+            child: Tooltip(
+              message: queuedCount > 0 ? 'Send files ($queuedCount)' : 'Send files',
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: buttonSize,
+                    height: buttonSize,
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.line, width: 1),
+                      boxShadow: [
+                        BoxShadow(
+                          color: isDark
+                              ? Colors.black.withValues(alpha: 0.30)
+                              : Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _onCenterSendAction,
+                        child: Center(
+                          child: Icon(
+                            isTransferBusy
+                                ? Icons.bolt_rounded
+                                : Icons.file_upload_outlined,
+                            size: 24,
+                            color: isTransferBusy ? c.ok : c.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (queuedCount > 0)
+                    Positioned(
+                      right: -2,
+                      top: -2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isTransferBusy ? c.ok : c.accent,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: c.surface, width: 1.5),
+                        ),
+                        child: Text(
+                          queuedCount > 99 ? '99+' : '$queuedCount',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomTabItem(
+    BuildContext context, {
+    required AppTab tab,
+    required String label,
+    required IconData icon,
+    required IconData activeIcon,
+  }) {
+    final c = context.ss;
+    final selected = _activeTab == tab;
+
+    return Expanded(
+      child: InkWell(
+        onTap: () => _selectTab(tab),
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          height: double.infinity,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedScale(
+                scale: selected ? 1.06 : 1.0,
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOut,
+                child: Icon(
+                  selected ? activeIcon : icon,
+                  size: 22,
+                  color: selected ? c.accent : c.muted,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? c.accent : c.muted,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHomeScreen() {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
+  Widget _buildDragOverlay(BuildContext context) {
+    final c = context.ss;
+    return Positioned.fill(
+      child: Material(
+        color: c.bg.withValues(alpha: 0.88),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            decoration: BoxDecoration(
+              color: c.accentSoft,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: c.accent, width: 2),
+            ),
+            child: Center(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Header
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF4E6AF3), Color(0xFF2AB673)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF4E6AF3).withValues(alpha: 0.3),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Image.asset(
-                            'assets/icon.png',
-                            width: 28,
-                            height: 28,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ShaderMask(
-                              shaderCallback:
-                                  (bounds) => const LinearGradient(
-                                    colors: [
-                                      Color(0xFF4E6AF3),
-                                      Color(0xFF2AB673),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ).createShader(bounds),
-                              child: const Text(
-                                'SpeedShare',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              'Fast File Transfers',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color:
-                                    Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? Colors.grey[400]
-                                        : Colors.grey[600],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Device info
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.grey[800]
-                                    : Colors.grey[200],
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            computerName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color:
-                                  Theme.of(context).brightness == Brightness.dark
-                                      ? Colors.white
-                                      : Colors.black87,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  // Main content
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Welcome Card
-                          Card(
-                            elevation: 3,
-                            shadowColor: Colors.black.withValues(alpha: 0.3),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20.0),
-                              child: Column(
-                                children: [
-                                  Lottie.asset(
-                                    'assets/logo.json',
-                                    height: 150,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (context, error, stackTrace) {
-                                      return Icon(
-                                        Icons.sync,
-                                        size: 80,
-                                        color: Theme.of(context).primaryColor,
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 16),
-                                  ShaderMask(
-                                    shaderCallback:
-                                        (bounds) => const LinearGradient(
-                                          colors: [
-                                            Color(0xFF4E6AF3),
-                                            Color(0xFF2AB673),
-                                          ],
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                        ).createShader(bounds),
-                                    child: const Text(
-                                      'Welcome to SpeedShare',
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  const Text(
-                                    'Share files between devices quickly and easily.\nNo internet required - just connect to the same network.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 14, height: 1.4),
-                                  ),
-                                  const SizedBox(height: 24),
-
-                                  // Feature items
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceEvenly,
-                                    children: [
-                                      _buildFeatureItem(
-                                        Icons.wifi_off_rounded,
-                                        'No Internet',
-                                      ),
-                                      _buildFeatureItem(
-                                        Icons.speed_rounded,
-                                        'Fast Transfers',
-                                      ),
-                                      _buildFeatureItem(
-                                        Icons.security_rounded,
-                                        'Secure',
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Quick Actions
-                          const Text(
-                            'Quick Actions',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildActionCard(
-                                  'Send Files',
-                                  Icons.send_rounded,
-                                  const Color(0xFF4E6AF3),
-                                  'Transfer files to another device',
-                                  () {
-                                    setState(() {
-                                      _selectedIndex = 1;
-                                    });
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: _buildActionCard(
-                                  'Receive Files',
-                                  Icons.download_rounded,
-                                  const Color(0xFF2AB673),
-                                  'Accept files from another device',
-                                  () {
-                                    setState(() {
-                                      _selectedIndex = 2;
-                                    });
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildActionCard(
-                                  'Storage Sync',
-                                  Icons.sync_rounded,
-                                  const Color(0xFFF39C12),
-                                  'Sync and explore files across devices',
-                                  () {
-                                    setState(() {
-                                      _selectedIndex = 3;
-                                    });
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: _buildActionCard(
-                                  'Media Stream',
-                                  Icons.play_circle_fill_rounded,
-                                  const Color(0xFF9B59B6),
-                                  'Stream music & video with zero downloads',
-                                  () {
-                                    setState(() {
-                                      _selectedIndex = 4;
-                                    });
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                  Icon(Icons.file_upload_outlined, size: 46, color: c.accent),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Drop to add files',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      color: c.ink,
                     ),
                   ),
+                  const SizedBox(height: 6),
+                    Text(
+                      'Then pick a device to send them to',
+                      style: TextStyle(fontSize: 14, color: c.accent),
+                    ),
                 ],
               ),
             ),
@@ -585,171 +742,65 @@ class _MainScreenState extends State<MainScreen>
       ),
     );
   }
-
-  Widget _buildFeatureItem(IconData icon, String text) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF4E6AF3).withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, color: const Color(0xFF4E6AF3), size: 22),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color:
-                Theme.of(context).brightness == Brightness.dark
-                    ? Colors.grey[300]
-                    : Colors.grey[700],
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionCard(
-    String title,
-    IconData icon,
-    Color color,
-    String description,
-    VoidCallback onTap,
-  ) {
-    return _ActionCard(
-      title: title,
-      icon: icon,
-      color: color,
-      description: description,
-      onTap: onTap,
-    );
-  }
 }
 
-class _ActionCard extends StatefulWidget {
-  final String title;
+class _SidebarNavButton extends StatefulWidget {
+  final String label;
   final IconData icon;
-  final Color color;
-  final String description;
+  final bool selected;
   final VoidCallback onTap;
 
-  const _ActionCard({
-    required this.title,
+  const _SidebarNavButton({
+    required this.label,
     required this.icon,
-    required this.color,
-    required this.description,
+    required this.selected,
     required this.onTap,
   });
 
   @override
-  State<_ActionCard> createState() => _ActionCardState();
+  State<_SidebarNavButton> createState() => _SidebarNavButtonState();
 }
 
-class _ActionCardState extends State<_ActionCard> {
-  bool _isFocused = false;
-  bool _isHovered = false;
+class _SidebarNavButtonState extends State<_SidebarNavButton> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    final isHighlighted = _isFocused || _isHovered;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.ss;
+    final bg = widget.selected
+        ? c.accentSoft
+        : (_hovered ? c.surface2 : Colors.transparent);
+    final fg = widget.selected ? c.accent : c.muted;
 
-    return FocusableActionDetector(
-      onShowFocusHighlight: (v) => setState(() => _isFocused = v),
-      onShowHoverHighlight: (v) => setState(() => _isHovered = v),
-      actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) {
-            widget.onTap();
-            return null;
-          },
-        ),
-      },
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isHighlighted
-                  ? widget.color
-                  : (isDark ? Colors.grey[800]! : Colors.grey[200]!),
-              width: isHighlighted ? 2.5 : 1,
-            ),
-            boxShadow: [
-              if (isHighlighted)
-                BoxShadow(
-                  color: widget.color.withValues(alpha: 0.35),
-                  blurRadius: 14,
-                  spreadRadius: 1,
-                  offset: const Offset(0, 4),
-                )
-              else
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-            ],
-          ),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(10),
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: widget.color.withValues(
-                      alpha: isHighlighted ? 0.2 : 0.1,
+                Icon(widget.icon, size: 19, color: fg),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight:
+                          widget.selected ? FontWeight.w600 : FontWeight.w500,
+                      color: fg,
                     ),
-                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(widget.icon, color: widget.color, size: 24),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  widget.title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: widget.color,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  widget.description,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark ? Colors.grey[400] : Colors.grey[600],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    AnimatedSlide(
-                      offset:
-                          isHighlighted
-                              ? const Offset(0.2, 0)
-                              : Offset.zero,
-                      duration: const Duration(milliseconds: 180),
-                      child: Icon(
-                        Icons.arrow_forward_rounded,
-                        color: widget.color,
-                        size: 16,
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -757,5 +808,129 @@ class _ActionCardState extends State<_ActionCard> {
         ),
       ),
     );
+  }
+}
+
+class _NotchedBottomBarPainter extends CustomPainter {
+  final Color fillColor;
+  final Color borderColor;
+  final Color shadowColor;
+  final double topY;
+  final double centerButtonCenterY;
+  final double notchRadius;
+
+  Path? _lastFillPath;
+
+  _NotchedBottomBarPainter({
+    required this.fillColor,
+    required this.borderColor,
+    required this.shadowColor,
+    required this.topY,
+    required this.centerButtonCenterY,
+    required this.notchRadius,
+  });
+
+  (Path fill, Path topContour) _buildPaths(Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cx = w / 2;
+    const cornerR = 16.0;
+    const s1 = 11.0;
+    const s2 = 2.0;
+
+    final a = -(notchRadius + s2);
+    final b = topY - centerButtonCenterY;
+    final a2b2 = a * a + b * b;
+    final r2 = notchRadius * notchRadius;
+    final disc = (b * b * r2 * (a2b2 - r2)).clamp(0.0, double.infinity);
+    final n2 = math.sqrt(disc);
+
+    final p2x = ((a * r2) - n2) / a2b2;
+    final p2y = math.sqrt((r2 - p2x * p2x).clamp(0.0, r2));
+
+    final p0x = (cx + a - s1).clamp(cornerR + 4.0, cx);
+    final p1x = cx + a;
+    final p2 = Offset(cx + p2x, centerButtonCenterY + p2y);
+    final p3 = Offset(cx - p2x, centerButtonCenterY + p2y);
+    final p4x = cx - a;
+    final p5x = (cx - a + s1).clamp(cx, w - cornerR - 4.0);
+
+    final topContour = Path()
+      ..moveTo(0, topY + cornerR)
+      ..quadraticBezierTo(0, topY, cornerR, topY)
+      ..lineTo(p0x, topY)
+      ..quadraticBezierTo(p1x, topY, p2.dx, p2.dy)
+      ..arcToPoint(
+        p3,
+        radius: Radius.circular(notchRadius),
+        clockwise: false,
+      )
+      ..quadraticBezierTo(p4x, topY, p5x, topY)
+      ..lineTo(w - cornerR, topY)
+      ..quadraticBezierTo(w, topY, w, topY + cornerR);
+
+    final fill = Path.from(topContour)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+
+    return (fill, topContour);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= topY) {
+      _lastFillPath = null;
+      return;
+    }
+    final (fillPath, topContour) = _buildPaths(size);
+    _lastFillPath = fillPath;
+
+    // Paint the notch contour shadow strictly outside the bar fill so the notch
+    // cutout stays completely transparent over scrolling content.
+    final outsideClip = Path.combine(
+      PathOperation.difference,
+      Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height)),
+      fillPath,
+    );
+    canvas.save();
+    canvas.clipPath(outsideClip);
+    canvas.drawPath(
+      topContour,
+      Paint()
+        ..color = shadowColor
+        ..strokeWidth = 4.0
+        ..style = PaintingStyle.stroke
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.restore();
+
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..color = fillColor
+        ..style = PaintingStyle.fill,
+    );
+
+    canvas.drawPath(
+      topContour,
+      Paint()
+        ..color = borderColor
+        ..strokeWidth = 1.0
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool? hitTest(Offset position) => _lastFillPath?.contains(position) ?? false;
+
+  @override
+  bool shouldRepaint(covariant _NotchedBottomBarPainter oldDelegate) {
+    return oldDelegate.fillColor != fillColor ||
+        oldDelegate.borderColor != borderColor ||
+        oldDelegate.shadowColor != shadowColor ||
+        oldDelegate.topY != topY ||
+        oldDelegate.centerButtonCenterY != centerButtonCenterY ||
+        oldDelegate.notchRadius != notchRadius;
   }
 }
