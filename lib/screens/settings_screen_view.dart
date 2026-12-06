@@ -600,7 +600,7 @@ class _SettingsScreenViewState extends State<SettingsScreenView> {
                               context,
                               title: 'About developer',
                               subtitle:
-                                  'SpeedShare v1.2.4 · Navin Kumar Verma',
+                                  'SpeedShare v1.2.5 · Navin Kumar Verma',
                               trailing: SsButton(
                                 label: 'View',
                                 small: true,
