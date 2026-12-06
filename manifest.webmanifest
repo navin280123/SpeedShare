@@ -1,0 +1,16 @@
+{
+  "name": "SpeedShare Web",
+  "short_name": "SpeedShare",
+  "description": "Direct browser-to-browser P2P file sharing with no app installation required.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#EEF2F6",
+  "theme_color": "#2540E8",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
