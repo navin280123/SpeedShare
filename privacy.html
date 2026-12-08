@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="referrer" content="no-referrer">
+  <title>Privacy Policy · SpeedShare</title>
+  <meta name="description" content="Privacy Policy for SpeedShare Web (WebRTC P2P) and SpeedShare Native apps.">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="main-pane" style="min-height:100vh;">
+    <header class="page-header" style="max-width:860px; width:100%; margin:0 auto;">
+      <div>
+        <div class="brand" style="padding:0 0 10px;">
+          <img src="icon.png" alt="SpeedShare logo">
+          <span class="brand-name">SpeedShare</span>
+          <span class="brand-pill">LEGAL</span>
+        </div>
+        <h1>Privacy Policy</h1>
+        <p>Last updated: December 8, 2026</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="btn btn-sm" href="terms.html">Terms of Use</a>
+        <a class="btn btn-sm btn-primary" href="./">Back to App</a>
+      </div>
+    </header>
+
+    <div class="content-wrap" style="max-width:860px; width:100%; margin:0 auto;">
+      <article class="card legal-doc">
+        <p>
+          SpeedShare values your privacy. This Privacy Policy explains how both the <strong>SpeedShare Web</strong> browser application and the <strong>SpeedShare native applications</strong> handle network metadata and local data.
+        </p>
+
+        <h2>1. Zero Server Storage for Your Files</h2>
+        <p>
+          SpeedShare does <strong>not</strong> require user accounts, does <strong>not</strong> include analytics or advertising trackers, and does <strong>not</strong> upload, store, or inspect transferred files on any SpeedShare backend server.
+        </p>
+        <ul>
+          <li><strong>SpeedShare Web (WebRTC):</strong> Files travel directly between connected browsers using DTLS-encrypted WebRTC data channels. Received files stay in browser memory only until saved or closed.</li>
+          <li><strong>SpeedShare Native Apps:</strong> Transfers, folder browsing, and media streaming happen directly across your local Wi-Fi network or hotspot without external servers.</li>
+        </ul>
+
+        <h2>2. Network Infrastructure Used by SpeedShare Web</h2>
+        <p>
+          To establish direct browser-to-browser connections across the internet without installation, SpeedShare Web contacts third-party network infrastructure that receives standard internet metadata (including your IP address, port, timestamps, and HTTP request headers such as User-Agent):
+        </p>
+        <ul>
+          <li><strong>GitHub Pages:</strong> Hosts the static web application files under GitHub's standard visitor access logging (<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub Privacy Statement</a>).</li>
+          <li><strong>PeerJS Cloud Signaling (<code>0.peerjs.com</code>):</strong> Registers temporary 6-digit pairing codes (<code>speedshare-web-v1-xxxxxx</code>) and relays WebRTC SDP offers/answers and ICE candidates (which contain IP addresses) during pairing.</li>
+          <li><strong>Google &amp; Twilio STUN Servers:</strong> Queries <code>stun.l.google.com:19302</code>, <code>stun1.l.google.com:19302</code>, and <code>global.stun.twilio.com:3478</code> to discover public IP/port mappings for NAT traversal.</li>
+          <li><strong>No External JavaScript CDNs:</strong> Third-party open-source libraries (PeerJS and qrcode-generator) are self-hosted directly from this origin so no third-party CDN script requests occur.</li>
+        </ul>
+
+        <h2>3. Local Browser Storage &amp; Device Nickname</h2>
+        <p>
+          SpeedShare Web stores functional state strictly in your browser's <code>localStorage</code> and never transmits it to analytics services:
+        </p>
+        <ul>
+          <li><code>speedshare_web_settings_v1</code>: Your chosen browser nickname, theme preference, and auto-download toggle (off by default). If unset, a generic nickname such as <em>"Swift Mac"</em> is generated locally from <code>navigator.userAgent</code>.</li>
+          <li><code>speedshare_web_history_v1</code>: Up to 200 local transfer records (file name, byte size, send/receive direction, peer nickname, and timestamp).</li>
+        </ul>
+        <p>
+          You can clear transfer history in the <strong>Activity</strong> tab or wipe all saved preferences and history at once using <strong>Clear all browser data</strong> in <strong>Settings</strong>.
+        </p>
+
+        <h2>4. Security &amp; Pairing Consent</h2>
+        <ul>
+          <li>Incoming WebRTC pairing requests require explicit recipient approval (<strong>Accept</strong> or <strong>Decline</strong>) before file transfers are accepted.</li>
+          <li>Browser-received files are capped at 500 MB per file to protect browser memory stability, and auto-download is disabled by default.</li>
+          <li>Only share 6-digit pairing codes or QR links with people you trust.</li>
+        </ul>
+
+        <h2>5. Children's Privacy &amp; Regional Rights</h2>
+        <p>
+          SpeedShare is not directed to children under 13 (or the minimum digital consent age in your jurisdiction). SpeedShare does not sell personal information or share data for behavioral advertising. Users under GDPR, UK GDPR, CCPA/CPRA, India DPDP Act, or similar laws may delete local site data directly in the browser or contact the developer for privacy inquiries.
+        </p>
+
+        <h2>6. Contact</h2>
+        <p>
+          Developer: <strong>Navin Kumar Verma</strong><br>
+          Email: <a href="mailto:kumarnavinverma7@gmail.com">kumarnavinverma7@gmail.com</a><br>
+          Source Repository: <a href="https://github.com/navin280123/SpeedShare" target="_blank" rel="noopener noreferrer">github.com/navin280123/SpeedShare</a>
+        </p>
+      </article>
+    </div>
+
+    <footer class="site-footer" style="max-width:860px; width:100%; margin:0 auto;">
+      <span>SpeedShare · MIT License</span>
+      <div class="footer-links">
+        <a href="./">Web App</a>
+        <a href="terms.html">Terms of Use</a>
+        <a href="LICENSE">License &amp; Notices</a>
+        <a href="mailto:kumarnavinverma7@gmail.com">Contact</a>
+      </div>
+    </footer>
+  </div>
+
+  <script src="legal.js" defer></script>
+</body>
+</html>

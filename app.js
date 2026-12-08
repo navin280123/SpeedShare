@@ -5,19 +5,32 @@
   const CHUNK_SIZE = 64 * 1024;
   const HIGH_WATER_MARK = 1024 * 1024;
   const LOW_WATER_MARK = 256 * 1024;
+  const MAX_RECEIVE_FILE_BYTES = 500 * 1024 * 1024; // 500 MiB browser memory guard
   const STORAGE_KEY_HISTORY = 'speedshare_web_history_v1';
   const STORAGE_KEY_SETTINGS = 'speedshare_web_settings_v1';
   const TAB_ORDER = ['nearby', 'activity', 'settings'];
+  const ACTIVE_MIME_TYPES = new Set([
+    'text/html',
+    'application/xhtml+xml',
+    'image/svg+xml',
+    'text/xml',
+    'application/xml',
+    'application/javascript',
+    'text/javascript',
+  ]);
 
   const state = {
     activeTab: 'nearby',
     deviceName: detectBrowserName(),
-    darkMode: false,
-    autoDownload: true,
+    darkMode: prefersDarkScheme(),
+    autoDownload: false,
     roomCode: generateRoomCode(),
     peer: null,
     peerReady: false,
     conn: null,
+    isOutgoing: false,
+    peerApproved: false,
+    pendingIncoming: null, // { conn, peerName }
     peerName: '',
     queuedFiles: [],
     isSending: false,
@@ -31,7 +44,16 @@
     historyFilter: 'all',
   };
 
+  function prefersDarkScheme() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
   function generateRoomCode() {
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return String(100000 + (buf[0] % 900000));
+    }
     return String(Math.floor(100000 + Math.random() * 900000));
   }
 
@@ -46,6 +68,26 @@
     const adjectives = ['Swift', 'Bright', 'Silent', 'Rapid', 'Solar', 'Nimbus'];
     const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
     return `${adj} ${os}`;
+  }
+
+  function sanitizeFilename(rawName) {
+    const base = String(rawName || 'file')
+      .replace(/^.*[\\/]/, '')
+      .replace(/[\u0000-\u001F\u007F]/g, '')
+      .replace(/^\.+/, '')
+      .trim();
+    return (base || 'received-file').slice(0, 180);
+  }
+
+  function safeDownloadMime(rawMime) {
+    const normalized = String(rawMime || '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (!normalized || ACTIVE_MIME_TYPES.has(normalized)) {
+      return 'application/octet-stream';
+    }
+    return normalized;
   }
 
   function formatBytes(bytes) {
@@ -92,12 +134,15 @@
   function loadPersisted() {
     try {
       const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEY_SETTINGS) || '{}');
-      if (savedSettings.deviceName) state.deviceName = savedSettings.deviceName;
-      if (typeof savedSettings.darkMode === 'boolean') state.darkMode = savedSettings.darkMode;
-      else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        state.darkMode = true;
+      if (savedSettings.deviceName) {
+        state.deviceName = String(savedSettings.deviceName).slice(0, 40);
       }
-      if (typeof savedSettings.autoDownload === 'boolean') state.autoDownload = savedSettings.autoDownload;
+      if (typeof savedSettings.darkMode === 'boolean') {
+        state.darkMode = savedSettings.darkMode;
+      }
+      if (typeof savedSettings.autoDownload === 'boolean') {
+        state.autoDownload = savedSettings.autoDownload;
+      }
     } catch (_) {}
 
     try {
@@ -119,6 +164,27 @@
     } catch (_) {}
   }
 
+  function syncSettingsUi() {
+    document.documentElement.setAttribute('data-theme', state.darkMode ? 'dark' : 'light');
+
+    const nameInp = document.getElementById('device-name-input');
+    if (nameInp && document.activeElement !== nameInp) {
+      nameInp.value = state.deviceName;
+    }
+
+    const darkSw = document.getElementById('switch-dark-mode');
+    if (darkSw) {
+      darkSw.classList.toggle('on', state.darkMode);
+      darkSw.setAttribute('aria-checked', String(state.darkMode));
+    }
+
+    const dlSw = document.getElementById('switch-auto-dl');
+    if (dlSw) {
+      dlSw.classList.toggle('on', state.autoDownload);
+      dlSw.setAttribute('aria-checked', String(state.autoDownload));
+    }
+  }
+
   function addHistoryEntry(entry) {
     state.history.unshift({
       id: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
@@ -132,17 +198,39 @@
     renderHistory();
   }
 
-  function applyTheme() {
-    document.documentElement.setAttribute('data-theme', state.darkMode ? 'dark' : 'light');
-    const sw = document.getElementById('switch-dark-mode');
-    if (sw) sw.classList.toggle('on', state.darkMode);
-  }
-
   function shareUrlForRoom(code) {
     const url = new URL(window.location.href);
-    url.searchParams.set('room', code);
+    url.search = '';
     url.hash = '';
+    url.searchParams.set('room', code);
     return url.toString();
+  }
+
+  function renderPendingRequestBanner() {
+    const host = document.getElementById('incoming-request-host');
+    if (!host) return;
+
+    const pending = state.pendingIncoming;
+    if (!pending) {
+      host.innerHTML = '';
+      return;
+    }
+
+    const name = escapeHtml(pending.peerName || 'Unknown device');
+    host.innerHTML = `
+      <div class="card card-soft-warn" role="region" aria-label="Incoming connection request" style="margin-bottom:16px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div style="min-width:0; flex:1;">
+            <div class="card-title">${name} wants to connect</div>
+            <div class="card-sub">Only accept connections from devices you recognize.</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-sm btn-ghost" data-action="decline-peer">Decline</button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="accept-peer">Accept</button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   function renderPairingCard() {
@@ -175,16 +263,26 @@
       }
     }
 
-    const connected = Boolean(state.conn && state.conn.open);
+    const openConn = Boolean(state.conn && state.conn.open);
+    const readyTransfer = openConn && state.peerApproved;
     const connectedCard = document.getElementById('connected-peer-card');
     const connectedName = document.getElementById('connected-peer-name');
+    const connectedSub = document.getElementById('connected-peer-sub');
 
-    if (connected) {
+    if (readyTransfer) {
       if (badge) badge.className = 'status-badge connected';
       if (badgeText) badgeText.textContent = `Connected · ${state.peerName || 'Peer'}`;
       if (sidebarMeta) sidebarMeta.textContent = `Connected to ${state.peerName || 'Peer'}`;
       if (connectedCard) connectedCard.classList.remove('hidden');
       if (connectedName) connectedName.textContent = `Connected to ${state.peerName || 'Peer device'}`;
+      if (connectedSub) connectedSub.textContent = 'Approved · ready to send & receive';
+    } else if (openConn && !state.peerApproved) {
+      if (badge) badge.className = 'status-badge ready';
+      if (badgeText) badgeText.textContent = 'Awaiting approval…';
+      if (sidebarMeta) sidebarMeta.textContent = 'Waiting for peer approval';
+      if (connectedCard) connectedCard.classList.remove('hidden');
+      if (connectedName) connectedName.textContent = 'Waiting for peer approval…';
+      if (connectedSub) connectedSub.textContent = 'Ask the other device to tap Accept';
     } else if (state.peerReady) {
       if (badge) badge.className = 'status-badge ready';
       if (badgeText) badgeText.textContent = `Code ${state.roomCode}`;
@@ -197,6 +295,7 @@
       if (connectedCard) connectedCard.classList.add('hidden');
     }
 
+    renderPendingRequestBanner();
     renderSendDock();
   }
 
@@ -207,18 +306,18 @@
     const txArea = document.getElementById('tx-progress-area');
     const dropzone = document.getElementById('dropzone');
     const subEl = document.getElementById('send-dock-sub');
-    const connected = Boolean(state.conn && state.conn.open);
+    const connected = Boolean(state.conn && state.conn.open && state.peerApproved);
 
     if (listEl) {
       listEl.innerHTML = state.queuedFiles
         .map((file, idx) => `
           <div class="row-tile">
-            <div class="icon-box">📄</div>
+            <div class="icon-box" aria-hidden="true">📄</div>
             <div class="row-info">
               <div class="row-title" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
               <div class="row-sub">${formatBytes(file.size)}</div>
             </div>
-            <button type="button" class="icon-btn" title="Remove" onclick="removeQueuedFile(${idx})">✕</button>
+            <button type="button" class="icon-btn" title="Remove file" aria-label="Remove ${escapeHtml(file.name)}" data-action="remove-file" data-idx="${idx}">✕</button>
           </div>
         `)
         .join('');
@@ -257,7 +356,7 @@
               <span>${escapeHtml(p.detail || '')}</span>
               <span>${escapeHtml(meta)}</span>
             </div>
-            ${p.done ? '' : '<button type="button" class="btn btn-sm btn-ghost btn-block" style="margin-top:10px;" onclick="cancelSending()">Cancel</button>'}
+            ${p.done ? '' : '<button type="button" class="btn btn-sm btn-ghost btn-block" style="margin-top:10px;" data-action="cancel-send">Cancel</button>'}
           </div>
         `;
       } else {
@@ -270,6 +369,9 @@
       if (state.isSending) {
         sendBtn.disabled = true;
         sendBtn.textContent = 'Sending…';
+      } else if (state.conn && state.conn.open && !state.peerApproved) {
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Waiting for peer approval…';
       } else if (!connected) {
         sendBtn.disabled = true;
         sendBtn.textContent = state.queuedFiles.length
@@ -326,7 +428,7 @@
       .map(
         (item, idx) => `
         <div class="row-tile">
-          <div class="icon-box ok">✓</div>
+          <div class="icon-box ok" aria-hidden="true">✓</div>
           <div class="row-info">
             <div class="row-title" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
             <div class="row-sub">${formatBytes(item.size)} · From ${escapeHtml(item.peer)}</div>
@@ -343,7 +445,9 @@
     if (!container) return;
 
     document.querySelectorAll('[data-filter]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.filter === state.historyFilter);
+      const isSelected = btn.dataset.filter === state.historyFilter;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-selected', String(isSelected));
     });
 
     const filtered = state.history.filter((h) => {
@@ -369,7 +473,7 @@
         const timeText = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         return `
           <div class="row-tile">
-            <div class="icon-box ${isIn ? 'ok' : ''}">${isIn ? '↓' : '↑'}</div>
+            <div class="icon-box ${isIn ? 'ok' : ''}" aria-hidden="true">${isIn ? '↓' : '↑'}</div>
             <div class="row-info">
               <div class="row-title" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
               <div class="row-sub">${isIn ? 'From' : 'To'} ${escapeHtml(item.peer)} · ${formatBytes(item.size)} · ${timeText}</div>
@@ -387,41 +491,50 @@
       sec.classList.toggle('hidden', sec.id !== `tab-${tab}`);
     });
     document.querySelectorAll('[data-tab]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tab);
+      const active = btn.dataset.tab === tab;
+      btn.classList.toggle('active', active);
+      if (active) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
   }
 
-  async function ensureExternalScripts() {
-    function loadScript(src) {
-      return new Promise((resolve) => {
-        const s = document.createElement('script');
-        s.src = src;
-        s.async = true;
-        s.onload = () => resolve(true);
-        s.onerror = () => resolve(false);
-        document.head.appendChild(s);
-      });
-    }
-    if (typeof window.Peer !== 'function') {
-      await loadScript('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js');
-    }
-    if (typeof window.qrcode !== 'function') {
-      await loadScript('https://unpkg.com/qrcode-generator@1.4.4/qrcode.js');
+  function resetJoinButton() {
+    const btn = document.getElementById('btn-join-room');
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Connect';
     }
   }
 
-  async function initPeer(roomToAutoJoin = null) {
-    await ensureExternalScripts();
+  function clearPendingIncoming(sendRejection = false) {
+    const pending = state.pendingIncoming;
+    state.pendingIncoming = null;
+    if (!pending) return;
+    if (sendRejection && pending.conn && pending.conn.open) {
+      sendControl(pending.conn, { t: 'rejected' });
+    }
+    setTimeout(() => {
+      try {
+        pending.conn.close();
+      } catch (_) {}
+    }, 50);
+  }
+
+  function initPeer(roomToAutoJoin = null) {
     if (typeof window.Peer !== 'function') {
-      showToast('Could not load WebRTC signaling client', true);
+      showToast('Could not load local WebRTC signaling module', true);
       return;
     }
 
     try {
+      clearPendingIncoming(false);
       state.peer?.destroy();
     } catch (_) {}
 
     state.peerReady = false;
+    state.conn = null;
+    state.peerApproved = false;
+    state.isOutgoing = false;
     renderPairingCard();
 
     const peer = new window.Peer(PEER_PREFIX + state.roomCode, {
@@ -447,7 +560,7 @@
     });
 
     peer.on('connection', (incomingConn) => {
-      attachConnection(incomingConn);
+      handleIncomingConnectionRequest(incomingConn);
     });
 
     peer.on('error', (err) => {
@@ -461,11 +574,7 @@
       } else {
         showToast(`Connection notice: ${err?.message || err?.type || 'Network error'}`, true);
       }
-      const btn = document.getElementById('btn-join-room');
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Connect';
-      }
+      resetJoinButton();
     });
 
     peer.on('disconnected', () => {
@@ -477,7 +586,92 @@
     });
   }
 
-  function attachConnection(conn) {
+  function handleIncomingConnectionRequest(incomingConn) {
+    clearPendingIncoming(false);
+
+    const entry = {
+      conn: incomingConn,
+      peerName: 'Incoming browser',
+      accepted: false,
+    };
+    state.pendingIncoming = entry;
+    renderPendingRequestBanner();
+
+    if (incomingConn.dataChannel) {
+      incomingConn.dataChannel.binaryType = 'arraybuffer';
+    }
+
+    incomingConn.on('data', (payload) => {
+      if (entry.accepted) {
+        state.rxChain = state.rxChain.then(() => handleIncomingData(incomingConn, payload)).catch(() => {});
+        return;
+      }
+      if (typeof payload !== 'string') return;
+      try {
+        const msg = JSON.parse(payload);
+        if (msg && msg.t === 'hello' && msg.name) {
+          entry.peerName = String(msg.name).slice(0, 60);
+          renderPendingRequestBanner();
+        }
+      } catch (_) {}
+    });
+
+    incomingConn.on('close', () => {
+      if (state.pendingIncoming === entry) {
+        state.pendingIncoming = null;
+        renderPendingRequestBanner();
+      }
+      if (state.conn === incomingConn) {
+        handleActiveClose(incomingConn);
+      }
+    });
+
+    incomingConn.on('error', () => {
+      if (state.pendingIncoming === entry) {
+        state.pendingIncoming = null;
+        renderPendingRequestBanner();
+      }
+      if (state.conn === incomingConn) {
+        showToast('Peer connection error', true);
+      }
+    });
+  }
+
+  function acceptPendingIncoming() {
+    const pending = state.pendingIncoming;
+    if (!pending) return;
+
+    state.pendingIncoming = null;
+    pending.accepted = true;
+
+    if (state.conn && state.conn !== pending.conn) {
+      try {
+        state.conn.close();
+      } catch (_) {}
+    }
+
+    state.conn = pending.conn;
+    state.isOutgoing = false;
+    state.peerApproved = true;
+    state.peerName = pending.peerName || 'Peer device';
+
+    if (pending.conn.dataChannel) {
+      pending.conn.dataChannel.binaryType = 'arraybuffer';
+    }
+    sendControl(pending.conn, { t: 'hello', name: state.deviceName, approved: true });
+    resetJoinButton();
+    renderPairingCard();
+    showToast(`Connected to ${state.peerName}`);
+  }
+
+  function declinePendingIncoming() {
+    if (!state.pendingIncoming) return;
+    clearPendingIncoming(true);
+    renderPendingRequestBanner();
+    showToast('Declined connection request');
+  }
+
+  function attachOutgoingConnection(conn) {
     if (state.conn && state.conn !== conn) {
       try {
         state.conn.close();
@@ -485,20 +679,19 @@
     }
 
     state.conn = conn;
+    state.isOutgoing = true;
+    state.peerApproved = false;
     state.peerName = 'Peer device';
+    let wasRejected = false;
 
     const onOpen = () => {
       if (conn.dataChannel) {
         conn.dataChannel.binaryType = 'arraybuffer';
       }
       sendControl(conn, { t: 'hello', name: state.deviceName });
-      const btn = document.getElementById('btn-join-room');
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Connect';
-      }
+      resetJoinButton();
       renderPairingCard();
-      showToast('Connected! Ready to share files.');
+      showToast('Connected — waiting for peer to tap Accept');
     };
 
     if (conn.open) {
@@ -508,23 +701,46 @@
     }
 
     conn.on('data', (payload) => {
-      state.rxChain = state.rxChain.then(() => handleIncomingData(payload)).catch(() => {});
+      if (typeof payload === 'string') {
+        try {
+          const msg = JSON.parse(payload);
+          if (msg && msg.t === 'rejected') {
+            wasRejected = true;
+            try {
+              conn.close();
+            } catch (_) {}
+            return;
+          }
+        } catch (_) {}
+      }
+      state.rxChain = state.rxChain.then(() => handleIncomingData(conn, payload)).catch(() => {});
     });
 
     conn.on('close', () => {
       if (state.conn === conn) {
-        state.conn = null;
-        state.peerName = '';
-        state.isSending = false;
-        state.rxIncoming = null;
-        renderPairingCard();
-        showToast('Peer disconnected');
+        handleActiveClose(conn, wasRejected);
       }
     });
 
     conn.on('error', () => {
+      resetJoinButton();
       showToast('Peer connection error', true);
     });
+  }
+
+  function handleActiveClose(conn, wasRejected = false) {
+    if (state.conn !== conn) return;
+    state.conn = null;
+    state.peerName = '';
+    state.peerApproved = false;
+    state.isOutgoing = false;
+    state.isSending = false;
+    state.rxIncoming = null;
+    state.rxProgress = null;
+    resetJoinButton();
+    renderRxBanner();
+    renderPairingCard();
+    showToast(wasRejected ? 'Peer declined the connection request' : 'Peer disconnected', wasRejected);
   }
 
   function sendControl(conn, obj) {
@@ -555,7 +771,7 @@
       reliable: true,
       serialization: 'raw',
     });
-    attachConnection(conn);
+    attachOutgoingConnection(conn);
   }
 
   async function waitForBufferDrain(dc) {
@@ -579,7 +795,7 @@
 
   async function sendQueuedFiles() {
     const conn = state.conn;
-    if (!conn || !conn.open || !state.queuedFiles.length || state.isSending) return;
+    if (!conn || !conn.open || !state.peerApproved || !state.queuedFiles.length || state.isSending) return;
 
     state.isSending = true;
     state.cancelSendFlag = false;
@@ -653,7 +869,7 @@
         sendControl(conn, { t: 'eof', id: transferId });
 
         addHistoryEntry({
-          name: file.name,
+          name: sanitizeFilename(file.name),
           size: file.size,
           direction: 'out',
           peer: state.peerName || 'Peer browser',
@@ -680,7 +896,19 @@
     }
   }
 
-  async function handleIncomingData(data) {
+  function revokeSessionUrls(items) {
+    items.forEach((item) => {
+      if (item && item.url) {
+        try {
+          URL.revokeObjectURL(item.url);
+        } catch (_) {}
+      }
+    });
+  }
+
+  async function handleIncomingData(conn, data) {
+    if (conn !== state.conn) return;
+
     if (typeof data === 'string') {
       let msg;
       try {
@@ -691,16 +919,28 @@
 
       if (msg.t === 'hello') {
         state.peerName = String(msg.name || 'Peer device').slice(0, 60);
+        if (state.isOutgoing && msg.approved === true && !state.peerApproved) {
+          state.peerApproved = true;
+          showToast(`Connected to ${state.peerName}! Ready to share files.`);
+        }
         renderPairingCard();
         return;
       }
 
+      if (!state.peerApproved) return;
+
       if (msg.t === 'meta') {
+        const declaredSize = Number(msg.size || 0);
+        if (!Number.isFinite(declaredSize) || declaredSize < 0 || declaredSize > MAX_RECEIVE_FILE_BYTES) {
+          sendControl(conn, { t: 'cancel', id: msg.id });
+          showToast('Rejected file over 500 MB browser memory limit', true);
+          return;
+        }
         state.rxIncoming = {
           id: msg.id,
-          name: String(msg.name || 'file'),
-          size: Number(msg.size || 0),
-          mime: String(msg.mime || 'application/octet-stream'),
+          name: sanitizeFilename(msg.name),
+          size: declaredSize,
+          mime: safeDownloadMime(msg.mime),
           index: Number(msg.index || 0),
           total: Number(msg.total || 1),
           chunks: [],
@@ -729,6 +969,7 @@
         renderRxBanner();
 
         const blob = new Blob(cur.chunks, { type: cur.mime });
+        cur.chunks = [];
         const url = URL.createObjectURL(blob);
         state.sessionReceived.unshift({
           name: cur.name,
@@ -736,7 +977,10 @@
           url,
           peer: state.peerName || 'Peer device',
         });
-        state.sessionReceived = state.sessionReceived.slice(0, 40);
+        if (state.sessionReceived.length > 40) {
+          revokeSessionUrls(state.sessionReceived.slice(40));
+          state.sessionReceived = state.sessionReceived.slice(0, 40);
+        }
         renderSessionReceived();
 
         addHistoryEntry({
@@ -768,7 +1012,7 @@
       return;
     }
 
-    if (!state.rxIncoming) return;
+    if (!state.peerApproved || !state.rxIncoming) return;
     let buf = data;
     if (data instanceof Blob) {
       buf = await data.arrayBuffer();
@@ -778,8 +1022,20 @@
     if (!(buf instanceof ArrayBuffer)) return;
 
     const cur = state.rxIncoming;
+    const nextReceived = cur.received + buf.byteLength;
+    const maxExpected = cur.size > 0 ? Math.min(MAX_RECEIVE_FILE_BYTES, cur.size + CHUNK_SIZE) : MAX_RECEIVE_FILE_BYTES;
+    if (nextReceived > maxExpected) {
+      cur.chunks = [];
+      state.rxIncoming = null;
+      state.rxProgress = null;
+      sendControl(conn, { t: 'cancel', id: cur.id });
+      renderRxBanner();
+      showToast('Incoming transfer exceeded size limit and was stopped', true);
+      return;
+    }
+
     cur.chunks.push(buf);
-    cur.received += buf.byteLength;
+    cur.received = nextReceived;
     cur.sampleBytes += buf.byteLength;
 
     const now = performance.now();
@@ -803,91 +1059,51 @@
     }
   }
 
-  // Expose handlers to HTML buttons cleanly
-  window.switchTab = switchTab;
-  window.sendQueuedFiles = sendQueuedFiles;
-  window.cancelSending = () => {
-    state.cancelSendFlag = true;
-  };
-  window.removeQueuedFile = (idx) => {
-    if (state.isSending) return;
-    state.queuedFiles.splice(idx, 1);
-    renderSendDock();
-  };
-  window.clearQueuedFiles = () => {
-    if (state.isSending) return;
-    state.queuedFiles = [];
-    state.txProgress = null;
-    renderSendDock();
-  };
-  window.connectWithCode = () => {
-    const inp = document.getElementById('join-code-input');
-    connectToRoom(inp ? inp.value : '');
-  };
-  window.disconnectPeer = () => {
+  function disconnectPeer() {
+    clearPendingIncoming(false);
     try {
       state.conn?.close();
     } catch (_) {}
     state.conn = null;
     state.peerName = '';
+    state.peerApproved = false;
+    state.isOutgoing = false;
+    state.isSending = false;
+    state.rxIncoming = null;
+    state.rxProgress = null;
+    resetJoinButton();
+    renderRxBanner();
     renderPairingCard();
-  };
-  window.regenerateRoomCode = () => {
-    state.roomCode = generateRoomCode();
-    initPeer();
-  };
-  window.copyShareLink = async () => {
-    const link = shareUrlForRoom(state.roomCode);
-    try {
-      await navigator.clipboard.writeText(link);
-      showToast('Link copied');
-    } catch (_) {
-      showToast(link);
-    }
-  };
-  window.setHistoryFilter = (f) => {
-    state.historyFilter = f;
-    renderHistory();
-  };
-  window.clearHistory = () => {
-    state.history = [];
-    try {
-      localStorage.removeItem(STORAGE_KEY_HISTORY);
-    } catch (_) {}
-    renderHistory();
-    showToast('History cleared');
-  };
-  window.updateDeviceName = (name) => {
-    const clean = String(name || '').trim();
-    if (!clean) return;
-    state.deviceName = clean;
-    saveSettings();
-    renderPairingCard();
-    if (state.conn && state.conn.open) {
-      sendControl(state.conn, { t: 'hello', name: state.deviceName });
-    }
-  };
-  window.shuffleDeviceName = () => {
-    state.deviceName = detectBrowserName();
-    const inp = document.getElementById('device-name-input');
-    if (inp) inp.value = state.deviceName;
-    saveSettings();
-    renderPairingCard();
-  };
-  window.toggleDarkMode = () => {
-    state.darkMode = !state.darkMode;
-    saveSettings();
-    applyTheme();
-  };
-  window.toggleAutoDownload = () => {
-    state.autoDownload = !state.autoDownload;
-    saveSettings();
-    const sw = document.getElementById('switch-auto-dl');
-    if (sw) sw.classList.toggle('on', state.autoDownload);
-  };
+  }
 
   function setupListeners() {
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll('[data-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.historyFilter = btn.dataset.filter;
+        renderHistory();
+      });
+    });
+
     const picker = document.getElementById('file-picker');
+    const openPicker = () => picker && picker.click();
+
+    document.getElementById('btn-add-files')?.addEventListener('click', openPicker);
+
+    const dz = document.getElementById('dropzone');
+    if (dz) {
+      dz.addEventListener('click', openPicker);
+      dz.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openPicker();
+        }
+      });
+    }
+
     if (picker) {
       picker.addEventListener('change', (e) => {
         const picked = Array.from(e.target.files || []);
@@ -900,7 +1116,122 @@
       });
     }
 
-    const dz = document.getElementById('dropzone');
+    document.getElementById('queued-files-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action="remove-file"]');
+      if (!btn || state.isSending) return;
+      const idx = Number(btn.dataset.idx);
+      if (Number.isInteger(idx) && idx >= 0 && idx < state.queuedFiles.length) {
+        state.queuedFiles.splice(idx, 1);
+        renderSendDock();
+      }
+    });
+
+    document.getElementById('tx-progress-area')?.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action="cancel-send"]')) {
+        state.cancelSendFlag = true;
+      }
+    });
+
+    document.getElementById('incoming-request-host')?.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action="accept-peer"]')) {
+        acceptPendingIncoming();
+      } else if (e.target.closest('[data-action="decline-peer"]')) {
+        declinePendingIncoming();
+      }
+    });
+
+    document.getElementById('btn-send-now')?.addEventListener('click', sendQueuedFiles);
+    document.getElementById('btn-clear-queue')?.addEventListener('click', () => {
+      if (state.isSending) return;
+      state.queuedFiles = [];
+      state.txProgress = null;
+      renderSendDock();
+    });
+
+    document.getElementById('btn-disconnect-peer')?.addEventListener('click', disconnectPeer);
+    document.getElementById('btn-regenerate-code')?.addEventListener('click', () => {
+      state.roomCode = generateRoomCode();
+      initPeer();
+    });
+
+    document.getElementById('btn-copy-link')?.addEventListener('click', async () => {
+      const link = shareUrlForRoom(state.roomCode);
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast('Link copied');
+      } catch (_) {
+        showToast(link);
+      }
+    });
+
+    document.getElementById('btn-join-room')?.addEventListener('click', () => {
+      const inp = document.getElementById('join-code-input');
+      connectToRoom(inp ? inp.value : '');
+    });
+
+    document.getElementById('join-code-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        connectToRoom(e.target.value);
+      }
+    });
+
+    document.getElementById('btn-clear-history')?.addEventListener('click', () => {
+      state.history = [];
+      try {
+        localStorage.removeItem(STORAGE_KEY_HISTORY);
+      } catch (_) {}
+      renderHistory();
+      showToast('History cleared');
+    });
+
+    document.getElementById('device-name-input')?.addEventListener('input', (e) => {
+      const clean = String(e.target.value || '').trim().slice(0, 40);
+      if (!clean) return;
+      state.deviceName = clean;
+      saveSettings();
+      renderPairingCard();
+      if (state.conn && state.conn.open && state.peerApproved) {
+        sendControl(state.conn, { t: 'hello', name: state.deviceName });
+      }
+    });
+
+    document.getElementById('btn-shuffle-name')?.addEventListener('click', () => {
+      state.deviceName = detectBrowserName();
+      saveSettings();
+      syncSettingsUi();
+      renderPairingCard();
+    });
+
+    document.getElementById('switch-dark-mode')?.addEventListener('click', () => {
+      state.darkMode = !state.darkMode;
+      saveSettings();
+      syncSettingsUi();
+    });
+
+    document.getElementById('switch-auto-dl')?.addEventListener('click', () => {
+      state.autoDownload = !state.autoDownload;
+      saveSettings();
+      syncSettingsUi();
+    });
+
+    document.getElementById('btn-clear-all-data')?.addEventListener('click', () => {
+      try {
+        localStorage.removeItem(STORAGE_KEY_HISTORY);
+        localStorage.removeItem(STORAGE_KEY_SETTINGS);
+      } catch (_) {}
+      revokeSessionUrls(state.sessionReceived);
+      state.sessionReceived = [];
+      state.history = [];
+      state.deviceName = detectBrowserName();
+      state.darkMode = prefersDarkScheme();
+      state.autoDownload = false;
+      syncSettingsUi();
+      renderSessionReceived();
+      renderHistory();
+      renderPairingCard();
+      showToast('Cleared all saved browser data');
+    });
+
     const mainPane = document.getElementById('main-pane');
     [dz, mainPane].forEach((target) => {
       if (!target) return;
@@ -932,7 +1263,6 @@
         }
       });
 
-      // Swipe navigation on mobile viewports
       let touchStartX = 0;
       let touchStartY = 0;
       mainPane.addEventListener(
@@ -962,29 +1292,25 @@
       );
     }
 
-    const joinInp = document.getElementById('join-code-input');
-    if (joinInp) {
-      joinInp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') window.connectWithCode();
-      });
-    }
+    window.addEventListener('beforeunload', () => {
+      revokeSessionUrls(state.sessionReceived);
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     loadPersisted();
-    applyTheme();
-
-    const nameInp = document.getElementById('device-name-input');
-    if (nameInp) nameInp.value = state.deviceName;
-    const dlSw = document.getElementById('switch-auto-dl');
-    if (dlSw) dlSw.classList.toggle('on', state.autoDownload);
-
+    syncSettingsUi();
     setupListeners();
     renderHistory();
     renderPairingCard();
 
     const params = new URLSearchParams(window.location.search);
     const autoRoom = params.get('room');
+    if (autoRoom && window.history && typeof window.history.replaceState === 'function') {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('room');
+      window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
     initPeer(autoRoom);
   });
 })();
