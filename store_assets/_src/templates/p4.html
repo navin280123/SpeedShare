@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head><style>html{zoom:0.5;}</style>
+<meta charset="utf-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.theme-light {
+  --bg: #EEF2F6; --s: #FFFFFF; --s2: #E3E9F0; --ink: #0E1726;
+  --mut: #566478; --line: #D5DDE7; --ac: #2540E8; --acs: #E1E7FF;
+  --on: #FFFFFF; --ok: #0E7F5A; --oks: #DCF2E8; --er: #C62828;
+}
+.theme-dark {
+  --bg: #0D131B; --s: #151D28; --s2: #1E2835; --ink: #E8EDF4;
+  --mut: #93A1B5; --line: #263140; --ac: #7F94FF; --acs: #1D2646;
+  --on: #0A0F1E; --ok: #4CD39B; --oks: #12332A; --er: #FF8A80;
+}
+
+/* Marketing Stage */
+.canvas-mobile {
+  width: 1080px; height: 1920px; position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center;
+}
+.canvas-desktop {
+  width: 1920px; height: 1080px; position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.m-header {
+  width: 100%; padding: 72px 72px 0; text-align: center; z-index: 2;
+}
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 18px; border-radius: 999px;
+  font-size: 18px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  margin-bottom: 20px;
+}
+.m-title {
+  font-size: 72px; line-height: 1.04; font-weight: 800; letter-spacing: -0.035em;
+}
+.m-sub {
+  font-size: 30px; line-height: 1.32; font-weight: 500; margin-top: 16px;
+  max-width: 880px; margin-left: auto; margin-right: auto;
+}
+.d-header {
+  padding: 46px 86px 26px; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; z-index: 2;
+}
+.d-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 15px; border-radius: 999px;
+  font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.d-title {
+  font-size: 56px; line-height: 1.06; font-weight: 800; letter-spacing: -0.032em;
+}
+.d-sub {
+  font-size: 24px; line-height: 1.3; font-weight: 500; margin-top: 10px;
+}
+.d-pills {
+  display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; padding-bottom: 6px;
+}
+.pill-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 18px; border-radius: 999px; font-size: 18px; font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Android Flagship Mockup Frame (scale 2x inside 830px frame -> ~415px logical width) */
+.android-phone {
+  width: 824px; height: 1540px; border-radius: 68px;
+  background: linear-gradient(145deg, #1E2533, #090D16);
+  padding: 15px; margin-top: 40px; position: relative; z-index: 2;
+  box-shadow: 0 42px 96px rgba(4, 9, 24, 0.45), 0 0 0 2px rgba(255,255,255,0.12);
+}
+.android-screen {
+  width: 100%; height: 100%; border-radius: 54px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  display: flex; flex-direction: column; position: relative;
+}
+.android-status {
+  height: 60px; padding: 18px 36px 0; display: flex; align-items: center; justify-content: space-between;
+  font-size: 23px; font-weight: 600; color: var(--ink); position: relative; flex: none;
+}
+.punch-hole {
+  width: 24px; height: 24px; border-radius: 50%; background: #0B0F18;
+  position: absolute; left: 50%; top: 18px; transform: translateX(-50%);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.12);
+}
+.status-icons { display: flex; align-items: center; gap: 12px; font-size: 20px; }
+.bat-pill {
+  width: 38px; height: 19px; border-radius: 5px; border: 2px solid currentColor;
+  padding: 2px; display: inline-flex; align-items: center; position: relative;
+}
+.bat-pill::after {
+  content: ""; position: absolute; right: -5px; width: 3px; height: 8px;
+  border-radius: 0 2px 2px 0; background: currentColor;
+}
+.bat-fill { width: 82%; height: 100%; background: currentColor; border-radius: 2px; }
+
+.mob-head {
+  padding: 18px 36px 20px; display: flex; align-items: flex-end; justify-content: space-between; flex: none;
+}
+.mob-head h1 { font-size: 52px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; }
+.mob-head p { font-size: 24px; color: var(--mut); margin-top: 4px; }
+.mob-gear {
+  width: 68px; height: 68px; border-radius: 50%; background: var(--s2);
+  display: grid; place-items: center; color: var(--ink);
+}
+.mob-body {
+  flex: 1; padding: 0 28px 20px; display: flex; flex-direction: column; gap: 20px; overflow: hidden;
+}
+
+/* Mobile Notched Bottom Nav matching MainScreen.dart */
+.mob-nav-wrap {
+  position: relative; height: 148px; flex: none; margin-top: auto;
+}
+.mob-nav-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 112px;
+  background: var(--s); border-top: 1.5px solid var(--line);
+  display: grid; grid-template-columns: 1fr 1fr 130px 1fr 1fr;
+  align-items: center; padding: 0 10px 14px;
+}
+.mob-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  font-size: 21px; font-weight: 500; color: var(--mut);
+}
+.mob-tab.on { color: var(--ac); font-weight: 700; }
+.mob-fab {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  width: 96px; height: 96px; border-radius: 50%;
+  background: var(--s); border: 2px solid var(--line);
+  box-shadow: 0 10px 26px rgba(14, 23, 38, 0.16);
+  display: grid; place-items: center; color: var(--ac);
+}
+.mob-fab-badge {
+  position: absolute; right: -4px; top: -4px;
+  background: var(--ac); color: #fff; font-size: 19px; font-weight: 700;
+  padding: 3px 10px; border-radius: 99px; border: 3px solid var(--s);
+}
+
+/* Shared App UI Cards inside Mobile (2x scaled) */
+.m-card {
+  background: var(--s); border: 1.8px solid var(--line); border-radius: 28px; padding: 24px;
+}
+.m-card.ok { background: var(--oks); border-color: var(--ok); }
+.m-card.ac { background: var(--acs); border-color: var(--ac); }
+.m-row {
+  background: var(--s); border: 1.8px solid var(--line); border-radius: 22px;
+  padding: 18px 22px; display: flex; align-items: center; gap: 20px;
+}
+.m-row.sel { background: var(--acs); border-color: var(--ac); }
+.m-ico {
+  width: 68px; height: 68px; border-radius: 18px; background: var(--s2);
+  color: var(--ac); display: grid; place-items: center; flex: none;
+}
+.m-ico.ok { background: var(--oks); color: var(--ok); }
+.m-meta { flex: 1; min-width: 0; }
+.m-meta b { display: block; font-size: 26px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-meta small { display: block; font-size: 22px; color: var(--mut); margin-top: 2px; }
+.m-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 16px 26px; border-radius: 18px; font-size: 24px; font-weight: 600;
+  background: var(--s2); color: var(--ink);
+}
+.m-btn.pri { background: var(--ac); color: var(--on); }
+.m-btn.ok { background: var(--ok); color: #FFFFFF; }
+.m-btn.sm { padding: 11px 18px; font-size: 21px; border-radius: 14px; }
+.m-track { height: 14px; border-radius: 7px; background: var(--s2); overflow: hidden; margin: 16px 0 12px; }
+.m-track i { display: block; height: 100%; background: var(--ac); border-radius: 7px; }
+.m-track i.ok { background: var(--ok); }
+
+/* Radar */
+.m-radar {
+  position: relative; width: 470px; height: 470px; margin: 0 auto; flex: none;
+}
+.r-ring {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  border-radius: 50%; border: 2px solid var(--line);
+}
+.r-ping {
+  position: absolute; left: 50%; top: 50%; width: 72%; height: 72%;
+  transform: translate(-50%, -50%); border-radius: 50%;
+  border: 3px solid var(--ac); opacity: 0.35;
+}
+.r-you {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 28px; height: 28px; border-radius: 50%; background: var(--ac);
+  box-shadow: 0 0 0 12px var(--acs);
+}
+.r-node {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 84px; height: 84px; border-radius: 50%;
+  background: var(--s); border: 2.5px solid var(--line);
+  display: grid; place-items: center; color: var(--ink);
+  box-shadow: 0 8px 20px rgba(14, 23, 38, 0.08);
+}
+.r-node.sel { background: var(--acs); border-color: var(--ac); color: var(--ac); }
+.r-node span {
+  position: absolute; top: 100%; margin-top: 6px; white-space: nowrap;
+  font-size: 21px; font-weight: 600; color: var(--ink);
+}
+
+/* Desktop Windows 11 App Window (scaled ~1.28x for crisp 1920x1080) */
+.win-stage {
+  flex: 1; padding: 0 86px 46px; display: flex; align-items: center; justify-content: center;
+  position: relative; z-index: 2;
+}
+.win-frame {
+  width: 100%; height: 100%; max-height: 785px; border-radius: 18px;
+  background: var(--bg); color: var(--ink);
+  border: 1.5px solid rgba(255,255,255,0.16);
+  box-shadow: 0 36px 90px rgba(4, 10, 28, 0.42);
+  display: flex; flex-direction: column; overflow: hidden; position: relative;
+}
+.win-titlebar {
+  height: 46px; background: var(--s2); border-bottom: 1px solid var(--line);
+  padding: 0 0 0 18px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 15px; font-weight: 600; color: var(--ink); flex: none;
+}
+.win-ctrls { display: flex; height: 100%; }
+.win-ctrls span {
+  width: 54px; display: grid; place-items: center; font-size: 14px; color: var(--mut);
+}
+.win-body { flex: 1; display: flex; min-height: 0; }
+.win-side {
+  width: 256px; background: var(--s); border-right: 1px solid var(--line);
+  padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; flex: none;
+}
+.win-brand {
+  display: flex; align-items: center; gap: 11px; padding: 6px 12px 18px;
+  font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink);
+}
+.w-nav {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  border-radius: 12px; font-size: 17px; font-weight: 500; color: var(--mut);
+}
+.w-nav.on { background: var(--acs); color: var(--ac); font-weight: 600; }
+.w-me {
+  margin-top: auto; background: var(--s2); border-radius: 14px; padding: 14px 16px;
+}
+.w-me small { display: block; font-size: 14px; color: var(--mut); }
+.w-me b { display: block; font-size: 17px; color: var(--ink); margin: 2px 0; }
+.win-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.win-head { padding: 24px 34px 16px; display: flex; justify-content: space-between; align-items: flex-end; }
+.win-head h2 { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.win-head p { font-size: 16px; color: var(--mut); margin-top: 4px; }
+.win-content { flex: 1; padding: 0 34px 26px; display: grid; gap: 28px; min-height: 0; }
+.w-card {
+  background: var(--s); border: 1.2px solid var(--line); border-radius: 18px; padding: 18px;
+}
+.w-row {
+  background: var(--s); border: 1.2px solid var(--line); border-radius: 14px;
+  padding: 12px 14px; display: flex; align-items: center; gap: 14px;
+}
+.w-row.sel { background: var(--acs); border-color: var(--ac); }
+.w-ico {
+  width: 44px; height: 44px; border-radius: 12px; background: var(--s2);
+  color: var(--ac); display: grid; place-items: center; flex: none;
+}
+.w-ico.ok { background: var(--oks); color: var(--ok); }
+.w-meta { flex: 1; min-width: 0; }
+.w-meta b { display: block; font-size: 17px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-meta small { display: block; font-size: 14px; color: var(--mut); }
+.w-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 11px 18px; border-radius: 11px; font-size: 16px; font-weight: 600;
+  background: var(--s2); color: var(--ink);
+}
+.w-btn.pri { background: var(--ac); color: var(--on); }
+.w-btn.sm { padding: 7px 13px; font-size: 14px; border-radius: 9px; }
+.w-track { height: 10px; border-radius: 5px; background: var(--s2); overflow: hidden; margin: 12px 0 9px; }
+.w-track i { display: block; height: 100%; background: var(--ac); border-radius: 5px; }
+.w-track i.ok { background: var(--ok); }
+.w-chip {
+  display: inline-flex; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--s); font-size: 14px; font-weight: 600; color: var(--ink);
+}
+.w-chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.w-switch {
+  width: 50px; height: 30px; border-radius: 15px; background: var(--ac); position: relative; flex: none;
+}
+.w-switch::after {
+  content: ""; position: absolute; right: 4px; top: 4px; width: 22px; height: 22px;
+  border-radius: 50%; background: var(--on);
+}
+.w-switch.off { background: var(--s2); border: 1px solid var(--line); }
+.w-switch.off::after { right: auto; left: 4px; background: var(--mut); }
+
+.floating-badge {
+  position: absolute; z-index: 5; border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(4, 10, 28, 0.30);
+}
+
+</style>
+</head>
+<body>
+
+        <div class="canvas-mobile" style="background:radial-gradient(circle at 80% 30%, rgba(127,148,255,0.20), transparent 45%), linear-gradient(165deg, #090E17 0%, #121C33 100%); color:#FFFFFF;">
+          <div class="m-header">
+            <div class="eyebrow" style="background:rgba(127,148,255,0.18);border:1.5px solid rgba(127,148,255,0.45);color:#A5B4FC;">INSTANT SEEKABLE STREAMING</div>
+            <div class="m-title">Stream Videos<br>&amp; Music Live</div>
+            <div class="m-sub" style="color:rgba(232,237,244,0.85);">Watch 4K movies &amp; play audio over Wi-Fi without waiting to download.</div>
+          </div>
+          
+<div class="android-phone">
+  <div class="android-screen theme-dark">
+    <div class="android-status">
+      <span>10:24</span>
+      <div class="punch-hole"></div>
+      <div class="status-icons">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+        <span style="font-size:20px;">5G</span>
+        <span class="bat-pill"><span class="bat-fill"></span></span>
+      </div>
+    </div>
+    <div class="mob-head">
+      <div><h1>Browse</h1><p>Open files & media on nearby devices</p></div>
+      <div class="mob-gear"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+    </div>
+    <div class="mob-body">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <b style="font-size:28px;">Navin’s PC</b>
+      <div class="m-btn sm"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Lock</div>
+    </div>
+    <div style="display:flex;gap:12px;">
+      <span style="padding:10px 22px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:22px;font-weight:600;">All</span>
+      <span style="padding:10px 22px;border-radius:99px;border:1.5px solid var(--line);background:var(--s);font-size:22px;">Video</span>
+      <span style="padding:10px 22px;border-radius:99px;border:1.5px solid var(--line);background:var(--s);font-size:22px;">Music</span>
+      <span style="padding:10px 22px;border-radius:99px;border:1.5px solid var(--line);background:var(--s);font-size:22px;">Photos</span>
+    </div>
+    <div style="font-size:22px;font-weight:600;color:var(--mut);">Media stream (3)</div>
+    <div class="m-row">
+      <div class="m-ico ok"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m22 7-6 4 6 4z"/></svg></div>
+      <div class="m-meta"><b>Coastline_4K.mkv</b><small>MKV · 310 MB · Seekable HD</small></div>
+      <div style="color:var(--ac);padding:8px;"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></svg></div>
+      <div style="color:var(--mut);padding:8px;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M10 14 21 3M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg></div>
+    </div>
+    <div class="m-row sel">
+      <div class="m-ico"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+      <div class="m-meta"><b>Midnight Horizon.mp3</b><small>MP3 · 8.7 MB · Playing live</small></div>
+      <div style="color:var(--ac);padding:8px;"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg></div>
+      <div style="color:var(--mut);padding:8px;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M10 14 21 3M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg></div>
+    </div>
+    <div class="m-row">
+      <div class="m-ico ok"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m22 7-6 4 6 4z"/></svg></div>
+      <div class="m-meta"><b>Keynote_demo.mp4</b><small>MP4 · 142 MB · 1080p60</small></div>
+      <div style="color:var(--ac);padding:8px;"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></svg></div>
+      <div style="color:var(--mut);padding:8px;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M10 14 21 3M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg></div>
+    </div>
+    <div class="m-card" style="padding:22px 24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div>
+          <b style="font-size:26px;">Video Stream Player</b>
+          <small style="display:block;font-size:20px;color:var(--mut);margin-top:2px;">Coastline_4K.mkv · Instant HTTP 206 seeking</small>
+        </div>
+        <span style="padding:6px 14px;border-radius:99px;background:var(--oks);color:var(--ok);font-size:19px;font-weight:700;">4K HD</span>
+      </div>
+      <div style="height:210px;border-radius:20px;background:radial-gradient(circle at 72% 28%, rgba(76,211,155,0.35), transparent 52%), linear-gradient(135deg,#182347 0%, #0E1726 100%);display:flex;flex-direction:column;justify-content:space-between;padding:18px;border:1.5px solid var(--line);">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="background:rgba(0,0,0,0.45);padding:6px 12px;border-radius:10px;font-size:19px;font-weight:600;color:#fff;">Streaming from Navin’s PC</span>
+          <span style="background:rgba(127,148,255,0.22);padding:6px 12px;border-radius:10px;font-size:18px;font-weight:700;color:#A5B4FC;">No buffer</span>
+        </div>
+        <div style="width:74px;height:74px;border-radius:50%;background:rgba(127,148,255,0.92);color:#0A0F1E;display:grid;place-items:center;margin:0 auto;box-shadow:0 10px 28px rgba(0,0,0,0.4);"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></svg></div>
+        <div>
+          <div style="height:8px;border-radius:4px;background:rgba(255,255,255,0.18);overflow:hidden;margin-bottom:6px;"><div style="width:52%;height:100%;background:#7F94FF;border-radius:4px;"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:18px;color:rgba(255,255,255,0.8);"><span>14:22</span><span>27:40</span></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:16px;">
+        <div class="m-btn" style="flex:1;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M10 14 21 3M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg> Open in VLC</div>
+        <div class="m-btn pri" style="flex:1;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></svg> Stream Now</div>
+      </div>
+    </div>
+    </div>
+    
+    <div style="background:var(--s);border-top:1.8px solid var(--line);padding:16px 28px;display:flex;align-items:center;gap:18px;flex:none;">
+      <div class="m-ico" style="width:62px;height:62px;"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+      <div class="m-meta">
+        <b style="font-size:24px;">Midnight Horizon.mp3</b>
+        <small style="font-size:20px;">Streaming from Navin’s PC · 01:42 / 03:56</small>
+      </div>
+      <div class="m-btn pri sm" style="padding:12px 20px;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg> Pause</div>
+    </div>
+    
+    <div class="mob-nav-wrap">
+      <div class="mob-nav-bar"><div class="mob-tab"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Nearby</span></div><div class="mob-tab"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><span>Activity</span></div><div></div><div class="mob-tab on"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Browse</span></div><div class="mob-tab"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></div></div>
+      <div class="mob-fab"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/></svg></div>
+    </div>
+    
+  </div>
+</div>
+        </div>
+        
+</body>
+</html>

@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head><style>html{zoom:0.5;}</style>
+<meta charset="utf-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.theme-light {
+  --bg: #EEF2F6; --s: #FFFFFF; --s2: #E3E9F0; --ink: #0E1726;
+  --mut: #566478; --line: #D5DDE7; --ac: #2540E8; --acs: #E1E7FF;
+  --on: #FFFFFF; --ok: #0E7F5A; --oks: #DCF2E8; --er: #C62828;
+}
+.theme-dark {
+  --bg: #0D131B; --s: #151D28; --s2: #1E2835; --ink: #E8EDF4;
+  --mut: #93A1B5; --line: #263140; --ac: #7F94FF; --acs: #1D2646;
+  --on: #0A0F1E; --ok: #4CD39B; --oks: #12332A; --er: #FF8A80;
+}
+
+.ig-canvas {
+  width: 1080px; height: 1350px; position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.li-canvas {
+  width: 1920px; height: 1080px; position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+
+/* Architectural subtle background grid */
+.bg-grid-dark::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.bg-grid-light::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(14,23,38,0.04) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(14,23,38,0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Header typography */
+.ig-top {
+  padding: 46px 56px 0; display: flex; justify-content: space-between; align-items: center; z-index: 4;
+}
+.brand-pill {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 7px 14px 7px 8px; border-radius: 999px;
+  font-size: 15px; font-weight: 700; letter-spacing: 0.04em;
+}
+.slide-num {
+  padding: 7px 14px; border-radius: 999px;
+  font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.ig-head {
+  padding: 22px 56px 0; z-index: 4;
+}
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.ig-h1 {
+  font-size: 52px; line-height: 1.05; font-weight: 800; letter-spacing: -0.035em;
+}
+.ig-sub {
+  font-size: 21px; line-height: 1.38; font-weight: 500; margin-top: 10px; max-width: 920px;
+}
+
+/* Phone Mockup (exact SpeedShare proportions ~390x810 logical, crisp 1:1 CSS px) */
+.phone-frame {
+  width: 396px; height: 780px; border-radius: 46px;
+  background: linear-gradient(155deg, #273042, #090D16);
+  padding: 10px; position: relative; flex: none;
+  box-shadow: 0 34px 80px rgba(4, 10, 26, 0.44), 0 0 0 1.5px rgba(255,255,255,0.16);
+}
+.phone-screen {
+  width: 100%; height: 100%; border-radius: 37px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  display: flex; flex-direction: column; position: relative;
+}
+.phone-status {
+  height: 36px; padding: 12px 24px 0; display: flex; align-items: center; justify-content: space-between;
+  font-size: 12.5px; font-weight: 600; color: var(--ink); position: relative; flex: none;
+}
+.phone-cam {
+  width: 14px; height: 14px; border-radius: 50%; background: #0A0E17;
+  position: absolute; left: 50%; top: 11px; transform: translateX(-50%);
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.12);
+}
+.status-r { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.bat {
+  width: 22px; height: 11px; border-radius: 3px; border: 1.5px solid currentColor;
+  padding: 1.5px; display: inline-flex; align-items: center; position: relative;
+}
+.bat::after {
+  content: ""; position: absolute; right: -3.5px; width: 2px; height: 5px;
+  border-radius: 0 1px 1px 0; background: currentColor;
+}
+.bat i { width: 82%; height: 100%; background: currentColor; border-radius: 1px; display: block; }
+
+.p-head {
+  padding: 10px 20px 10px; display: flex; align-items: flex-end; justify-content: space-between; flex: none;
+}
+.p-head h2 { font-size: 27px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; }
+.p-head p { font-size: 12.5px; color: var(--mut); margin-top: 2px; }
+.p-gear {
+  width: 36px; height: 36px; border-radius: 50%; background: var(--s2);
+  display: grid; place-items: center; color: var(--ink);
+}
+.p-body {
+  flex: 1; padding: 0 15px 10px; display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+}
+
+/* True curved notched bottom bar matching _NotchedBottomBarPainter */
+.p-nav-wrap {
+  position: relative; height: 80px; flex: none; margin-top: auto;
+}
+.p-nav-svg {
+  position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 80px; display: block;
+}
+.p-nav-items {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 60px;
+  display: grid; grid-template-columns: 1fr 1fr 70px 1fr 1fr;
+  align-items: center; padding: 0 6px 6px; z-index: 2;
+}
+.p-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 11px; font-weight: 500; color: var(--mut);
+}
+.p-tab.on { color: var(--ac); font-weight: 700; }
+.p-fab {
+  position: absolute; left: 50%; top: 1px; transform: translateX(-50%);
+  width: 50px; height: 50px; border-radius: 50%;
+  background: var(--s); border: 1.2px solid var(--line);
+  box-shadow: 0 4px 14px rgba(10, 18, 36, 0.16);
+  display: grid; place-items: center; color: var(--ac); z-index: 3;
+}
+.p-fab-badge {
+  position: absolute; right: -3px; top: -3px;
+  background: var(--ac); color: #fff; font-size: 10px; font-weight: 700;
+  padding: 1.5px 5.5px; border-radius: 99px; border: 2px solid var(--s);
+}
+
+/* Mobile UI cards */
+.card {
+  background: var(--s); border: 1px solid var(--line); border-radius: 15px; padding: 12px;
+}
+.card.ok { background: var(--oks); border-color: var(--ok); }
+.card.ac { background: var(--acs); border-color: var(--ac); }
+.row {
+  background: var(--s); border: 1px solid var(--line); border-radius: 12px;
+  padding: 9px 11px; display: flex; align-items: center; gap: 10px;
+}
+.row.sel { background: var(--acs); border-color: var(--ac); }
+.ico {
+  width: 34px; height: 34px; border-radius: 9px; background: var(--s2);
+  color: var(--ac); display: grid; place-items: center; flex: none;
+}
+.ico.ok { background: var(--oks); color: var(--ok); }
+.meta { flex: 1; min-width: 0; }
+.meta b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta small { display: block; font-size: 11.5px; color: var(--mut); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 8px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+  background: var(--s2); color: var(--ink); white-space: nowrap;
+}
+.btn.pri { background: var(--ac); color: var(--on); }
+.btn.ok { background: var(--ok); color: #fff; }
+.btn.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+.track { height: 7px; border-radius: 4px; background: var(--s2); overflow: hidden; margin: 8px 0 6px; }
+.track i { display: block; height: 100%; background: var(--ac); border-radius: 4px; }
+.track i.ok { background: var(--ok); }
+.chip {
+  padding: 4.5px 11px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+  background: var(--s); border: 1px solid var(--line); color: var(--ink); white-space: nowrap;
+}
+.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* Mobile Radar */
+.p-radar {
+  position: relative; width: 226px; height: 226px; margin: 2px auto 0; flex: none;
+}
+.r-ring {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  border-radius: 50%; border: 1px solid var(--line);
+}
+.r-ping {
+  position: absolute; left: 50%; top: 50%; width: 72%; height: 72%;
+  transform: translate(-50%, -50%); border-radius: 50%;
+  border: 1.8px solid var(--ac); opacity: 0.35;
+}
+.r-you {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 14px; height: 14px; border-radius: 50%; background: var(--ac);
+  box-shadow: 0 0 0 6px var(--acs);
+}
+.r-node {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 42px; height: 42px; border-radius: 50%;
+  background: var(--s); border: 1.5px solid var(--line);
+  display: grid; place-items: center; color: var(--ink);
+  box-shadow: 0 4px 12px rgba(14,23,38,0.10);
+}
+.r-node.sel { background: var(--acs); border-color: var(--ac); color: var(--ac); }
+.r-node span {
+  position: absolute; top: 100%; margin-top: 3px; white-space: nowrap;
+  font-size: 11px; font-weight: 600; color: var(--ink);
+}
+.r-scan {
+  position: absolute; right: 2px; top: 2px;
+  padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+  background: var(--s2); color: var(--ink); border: 1px solid var(--line);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+
+/* Audio Mini Player Bar */
+.mini-bar {
+  display: flex; align-items: center; gap: 9px; padding: 8px 14px;
+  background: var(--s); border-top: 1px solid var(--line); flex: none;
+}
+
+/* Desktop Window Frame */
+.win-frame {
+  border-radius: 16px; background: var(--bg); color: var(--ink);
+  border: 1px solid var(--line); overflow: hidden;
+  box-shadow: 0 36px 90px rgba(4, 10, 28, 0.42), 0 0 0 1px rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; position: relative;
+}
+.win-bar {
+  height: 36px; padding: 0 14px; background: var(--s2); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; flex: none;
+}
+.mac-dots { display: flex; gap: 7px; align-items: center; }
+.mac-dots i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+.win-body { flex: 1; display: flex; min-height: 0; }
+.win-side {
+  width: 196px; padding: 14px 10px; background: var(--s);
+  border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; flex: none;
+}
+.w-brand {
+  display: flex; align-items: center; gap: 9px; padding: 2px 10px 14px;
+  font-size: 16px; font-weight: 700; letter-spacing: -0.02em;
+}
+.w-nav {
+  display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+  border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--mut);
+}
+.w-nav.on { background: var(--acs); color: var(--ac); font-weight: 600; }
+.w-me {
+  margin-top: auto; padding: 10px 12px; border-radius: 11px; background: var(--s2);
+  display: flex; flex-direction: column; gap: 1px;
+}
+.w-me small { font-size: 11.5px; color: var(--mut); }
+.w-me b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.win-main {
+  flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg);
+}
+.w-head { padding: 18px 24px 12px; }
+.w-head h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+.w-head p { font-size: 13px; color: var(--mut); margin-top: 2px; }
+.w-cols {
+  flex: 1; padding: 0 24px 20px; display: grid; gap: 22px; align-items: start;
+}
+
+/* Switch */
+.sw {
+  width: 40px; height: 24px; border-radius: 12px; background: var(--s2); border: 1px solid var(--line);
+  position: relative; flex: none;
+}
+.sw::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--mut);
+}
+.sw.on { background: var(--ac); border-color: var(--ac); }
+.sw.on::after { left: 19px; background: var(--on); }
+
+/* Feature annotation pills */
+.anno-grid {
+  display: grid; gap: 14px; z-index: 4;
+}
+.anno-card {
+  border-radius: 18px; padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.anno-card b { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.anno-card p { font-size: 13.5px; line-height: 1.38; }
+
+</style>
+</head>
+<body>
+
+    <div class="ig-canvas bg-grid-light" style="background:radial-gradient(circle at 84% 18%, rgba(37,64,232,0.10), transparent 44%), radial-gradient(circle at 12% 84%, rgba(14,127,90,0.10), transparent 44%), linear-gradient(165deg, #F5F8FC 0%, #E7EEF7 100%); color:#0E1726;">
+      <div class="ig-top">
+        <div class="brand-pill" style="background:#FFFFFF;border:1px solid #D5DDE7;color:#0E1726;">
+          <svg width="28" height="28" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ssg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3556FF"/>
+      <stop offset="55%" stop-color="#2540E8"/>
+      <stop offset="100%" stop-color="#13228F"/>
+    </linearGradient>
+    <radialGradient id="ssglow" cx="0.82" cy="0.85" r="0.65">
+      <stop offset="0%" stop-color="#4CD39B" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#4CD39B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#ssg)"/>
+  <rect width="128" height="128" rx="28" fill="url(#ssglow)"/>
+  <circle cx="64" cy="64" r="52" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>
+  <circle cx="64" cy="64" r="40" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1.5"/>
+  <path d="M35 45V75H65" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M51 34V59H76" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M93 83V53H63" fill="none" stroke="#4CD39B" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M77 94V69H52" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg><span>SPEEDSHARE · DESIGN SYSTEM</span>
+        </div>
+        <div class="slide-num" style="background:#DCF2E8;border:1px solid #AEE3CB;color:#0E7F5A;">06 / 06 · SYSTEM &amp; PRIVACY</div>
+      </div>
+      <div class="ig-head">
+        <div class="eyebrow" style="background:#E1E7FF;border:1px solid #C5D1FF;color:#2540E8;">TOKENS · ACTIVITY · LOCAL PRIVACY</div>
+        <h1 class="ig-h1">Calm Craft. 100% Local.</h1>
+        <p class="ig-sub" style="color:#475569;">Built on a single tokenized Material 3 palette, searchable Sent/Received Activity, and zero cloud tracking.</p>
+      </div>
+
+      <div style="padding:26px 56px 0;display:grid;grid-template-columns:1fr 1fr;gap:18px;z-index:3;">
+        <!-- Card 1: Design Tokens -->
+        <div style="background:#FFFFFF;border:1px solid #D5DDE7;border-radius:22px;padding:22px;box-shadow:0 16px 36px rgba(14,23,38,0.06);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <b style="font-size:18px;">SpeedShareColors Tokens</b>
+            <span style="font-size:12px;font-weight:700;color:#2540E8;background:#E1E7FF;padding:4px 10px;border-radius:99px;">Light &amp; Dark</span>
+          </div>
+          <div style="font-size:12px;font-weight:700;color:#566478;margin-bottom:8px;">LIGHT PALETTE</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">
+            <div><div style="height:44px;border-radius:10px;background:#EEF2F6;border:1px solid #D5DDE7;"></div><small style="font-size:11px;font-weight:600;display:block;margin-top:4px;">#EEF2F6</small></div>
+            <div><div style="height:44px;border-radius:10px;background:#FFFFFF;border:1px solid #D5DDE7;"></div><small style="font-size:11px;font-weight:600;display:block;margin-top:4px;">#FFFFFF</small></div>
+            <div><div style="height:44px;border-radius:10px;background:#2540E8;"></div><small style="font-size:11px;font-weight:600;display:block;margin-top:4px;">#2540E8</small></div>
+            <div><div style="height:44px;border-radius:10px;background:#0E7F5A;"></div><small style="font-size:11px;font-weight:600;display:block;margin-top:4px;">#0E7F5A</small></div>
+          </div>
+          <div style="font-size:12px;font-weight:700;color:#566478;margin-bottom:8px;">DARK PALETTE</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+            <div><div style="height:44px;border-radius:10px;background:#0D131B;"></div><small style="font-size:11px;font-weight:600;display:block;margin-top:4px;">#0D131B</small></div>
+            <div><div style="height:44px;border-radius:10px;background:#151D28;"></div><small style="font-size:11px;font-weight:600;display:block;margin-top:4px;">#151D28</small></div>
+            <div><div style="height:44px;border-radius:10px;background:#7F94FF;"></div><small style="font-size:11px;font-weight:600;display:block;margin-top:4px;">#7F94FF</small></div>
+            <div><div style="height:44px;border-radius:10px;background:#4CD39B;"></div><small style="font-size:11px;font-weight:600;display:block;margin-top:4px;">#4CD39B</small></div>
+          </div>
+        </div>
+
+        <!-- Card 2: Activity Screen Preview -->
+        <div class="theme-light" style="background:#FFFFFF;border:1px solid #D5DDE7;border-radius:22px;padding:22px;box-shadow:0 16px 36px rgba(14,23,38,0.06);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <b style="font-size:18px;">Activity History</b>
+            <div class="btn sm"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Downloads</div>
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:12px;">
+            <span class="chip on">All</span><span class="chip">Sent</span><span class="chip">Received</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="row"><div class="ico ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/></svg></div><div class="meta"><b>Build_v2.apk</b><small>42.6 MB · From Navin’s PC · 2 min ago</small></div></div>
+            <div class="row"><div class="ico ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/></svg></div><div class="meta"><b>UI_mockups.zip</b><small>118 MB · From MacBook Air · 18 min ago</small></div></div>
+            <div class="row"><div class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V9m-5 4 5-5 5 5M5 4h14"/></svg></div><div class="meta"><b>Invoice_Dec.pdf</b><small>1.8 MB · To Navin’s PC · 1 hr ago</small></div></div>
+          </div>
+        </div>
+
+        <!-- Card 3: Settings & Privacy UX -->
+        <div class="theme-dark" style="background:#151D28;color:#E8EDF4;border:1px solid #263140;border-radius:22px;padding:22px;box-shadow:0 16px 36px rgba(14,23,38,0.12);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <b style="font-size:18px;">Privacy &amp; Controls</b>
+            <span style="font-size:12px;font-weight:700;color:#4CD39B;background:#12332A;padding:4px 10px;border-radius:99px;">Zero Telemetry</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="row"><div class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-9 9"/></svg></div><div class="meta"><b>Camera Photos Privacy</b><small>Limit shared photos by date range</small></div></div>
+            <div class="row"><div class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/></svg></div><div class="meta"><b>Interactive Spotlight Tour</b><small>5-step guided coachmarks on first run</small></div></div>
+            <div style="padding:11px 13px;border-radius:12px;background:#12332A;border:1px solid #4CD39B;display:flex;align-items:center;gap:10px;">
+              <span style="color:#4CD39B;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5.2 3.4 9.9 8 11 4.6-1.1 8-5.8 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg></span>
+              <div><b style="font-size:13px;display:block;color:#E8EDF4;">100% Local Network Only</b><small style="font-size:11.5px;color:#93A1B5;">No cloud servers · No sign-in · MIT Open Source</small></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Under the Hood -->
+        <div style="background:#0E1726;color:#E8EDF4;border:1px solid #263140;border-radius:22px;padding:22px;box-shadow:0 16px 36px rgba(14,23,38,0.14);display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <b style="font-size:18px;display:block;margin-bottom:6px;">One Flutter Codebase. 5 OS Targets.</b>
+            <p style="font-size:13px;color:#93A1B5;line-height:1.45;">Built with local UDP peer discovery, embedded HTTP transfer servers, and HTTP 206 range streaming.</p>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0;">
+            <div style="background:#151D28;border:1px solid #263140;border-radius:12px;padding:10px;"><b style="font-size:15px;color:#7F94FF;display:block;">UDP 8083</b><small style="font-size:11.5px;color:#93A1B5;">Auto-discovery</small></div>
+            <div style="background:#151D28;border:1px solid #263140;border-radius:12px;padding:10px;"><b style="font-size:15px;color:#4CD39B;display:block;">HTTP 8080/82</b><small style="font-size:11.5px;color:#93A1B5;">Chunked transfer</small></div>
+            <div style="background:#151D28;border:1px solid #263140;border-radius:12px;padding:10px;"><b style="font-size:15px;color:#7F94FF;display:block;">HTTP 206</b><small style="font-size:11.5px;color:#93A1B5;">4K Seek Stream</small></div>
+            <div style="background:#151D28;border:1px solid #263140;border-radius:12px;padding:10px;"><b style="font-size:15px;color:#4CD39B;display:block;">4-Digit PIN</b><small style="font-size:11.5px;color:#93A1B5;">Remote Browse lock</small></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:#4CD39B;">
+            <span>Android · iOS · Windows · macOS · Linux</span>
+            <span>v1.2.5</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin:18px 56px 0;background:#FFFFFF;border:1px solid #D5DDE7;border-radius:20px;padding:18px 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;box-shadow:0 12px 28px rgba(14,23,38,0.05);z-index:4;">
+        <div style="background:#EEF2F6;border-radius:14px;padding:12px 14px;">
+          <b style="font-size:14px;color:#2540E8;display:block;">&lt; 720px · Mobile Shell</b>
+          <small style="font-size:12.5px;color:#566478;">Curved notched bottom tabs + floating center Send FAB</small>
+        </div>
+        <div style="background:#EEF2F6;border-radius:14px;padding:12px 14px;">
+          <b style="font-size:14px;color:#0E7F5A;display:block;">≥ 720px · Desktop Rail</b>
+          <small style="font-size:12.5px;color:#566478;">Persistent 212px sidebar with live “This Device” IP card</small>
+        </div>
+        <div style="background:#EEF2F6;border-radius:14px;padding:12px 14px;">
+          <b style="font-size:14px;color:#0E1726;display:block;">≥ 780px · Spatial Grid</b>
+          <small style="font-size:12.5px;color:#566478;">2-column Nearby Radar + live transfer dock side-by-side</small>
+        </div>
+      </div>
+
+      <div style="position:absolute;left:56px;right:56px;bottom:38px;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:14px 22px;border-radius:16px;background:#FFFFFF;border:1px solid #D5DDE7;box-shadow:0 12px 28px rgba(14,23,38,0.06);">
+        <span style="font-size:15px;font-weight:700;color:#0E1726;">Open-Source by Navin Kumar Verma · github.com/navin280123/speedsharemob</span>
+        <span style="font-size:14px;font-weight:700;color:#2540E8;">Google Play · Microsoft Store · DMG · DEB</span>
+      </div>
+    </div>
+</body>
+</html>

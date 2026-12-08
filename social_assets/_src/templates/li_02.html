@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head><style>html{zoom:0.5;}</style>
+<meta charset="utf-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.theme-light {
+  --bg: #EEF2F6; --s: #FFFFFF; --s2: #E3E9F0; --ink: #0E1726;
+  --mut: #566478; --line: #D5DDE7; --ac: #2540E8; --acs: #E1E7FF;
+  --on: #FFFFFF; --ok: #0E7F5A; --oks: #DCF2E8; --er: #C62828;
+}
+.theme-dark {
+  --bg: #0D131B; --s: #151D28; --s2: #1E2835; --ink: #E8EDF4;
+  --mut: #93A1B5; --line: #263140; --ac: #7F94FF; --acs: #1D2646;
+  --on: #0A0F1E; --ok: #4CD39B; --oks: #12332A; --er: #FF8A80;
+}
+
+.ig-canvas {
+  width: 1080px; height: 1350px; position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.li-canvas {
+  width: 1920px; height: 1080px; position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+
+/* Architectural subtle background grid */
+.bg-grid-dark::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.bg-grid-light::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(14,23,38,0.04) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(14,23,38,0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Header typography */
+.ig-top {
+  padding: 46px 56px 0; display: flex; justify-content: space-between; align-items: center; z-index: 4;
+}
+.brand-pill {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 7px 14px 7px 8px; border-radius: 999px;
+  font-size: 15px; font-weight: 700; letter-spacing: 0.04em;
+}
+.slide-num {
+  padding: 7px 14px; border-radius: 999px;
+  font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.ig-head {
+  padding: 22px 56px 0; z-index: 4;
+}
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.ig-h1 {
+  font-size: 52px; line-height: 1.05; font-weight: 800; letter-spacing: -0.035em;
+}
+.ig-sub {
+  font-size: 21px; line-height: 1.38; font-weight: 500; margin-top: 10px; max-width: 920px;
+}
+
+/* Phone Mockup (exact SpeedShare proportions ~390x810 logical, crisp 1:1 CSS px) */
+.phone-frame {
+  width: 396px; height: 780px; border-radius: 46px;
+  background: linear-gradient(155deg, #273042, #090D16);
+  padding: 10px; position: relative; flex: none;
+  box-shadow: 0 34px 80px rgba(4, 10, 26, 0.44), 0 0 0 1.5px rgba(255,255,255,0.16);
+}
+.phone-screen {
+  width: 100%; height: 100%; border-radius: 37px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  display: flex; flex-direction: column; position: relative;
+}
+.phone-status {
+  height: 36px; padding: 12px 24px 0; display: flex; align-items: center; justify-content: space-between;
+  font-size: 12.5px; font-weight: 600; color: var(--ink); position: relative; flex: none;
+}
+.phone-cam {
+  width: 14px; height: 14px; border-radius: 50%; background: #0A0E17;
+  position: absolute; left: 50%; top: 11px; transform: translateX(-50%);
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.12);
+}
+.status-r { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.bat {
+  width: 22px; height: 11px; border-radius: 3px; border: 1.5px solid currentColor;
+  padding: 1.5px; display: inline-flex; align-items: center; position: relative;
+}
+.bat::after {
+  content: ""; position: absolute; right: -3.5px; width: 2px; height: 5px;
+  border-radius: 0 1px 1px 0; background: currentColor;
+}
+.bat i { width: 82%; height: 100%; background: currentColor; border-radius: 1px; display: block; }
+
+.p-head {
+  padding: 10px 20px 10px; display: flex; align-items: flex-end; justify-content: space-between; flex: none;
+}
+.p-head h2 { font-size: 27px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; }
+.p-head p { font-size: 12.5px; color: var(--mut); margin-top: 2px; }
+.p-gear {
+  width: 36px; height: 36px; border-radius: 50%; background: var(--s2);
+  display: grid; place-items: center; color: var(--ink);
+}
+.p-body {
+  flex: 1; padding: 0 15px 10px; display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+}
+
+/* True curved notched bottom bar matching _NotchedBottomBarPainter */
+.p-nav-wrap {
+  position: relative; height: 80px; flex: none; margin-top: auto;
+}
+.p-nav-svg {
+  position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 80px; display: block;
+}
+.p-nav-items {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 60px;
+  display: grid; grid-template-columns: 1fr 1fr 70px 1fr 1fr;
+  align-items: center; padding: 0 6px 6px; z-index: 2;
+}
+.p-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 11px; font-weight: 500; color: var(--mut);
+}
+.p-tab.on { color: var(--ac); font-weight: 700; }
+.p-fab {
+  position: absolute; left: 50%; top: 1px; transform: translateX(-50%);
+  width: 50px; height: 50px; border-radius: 50%;
+  background: var(--s); border: 1.2px solid var(--line);
+  box-shadow: 0 4px 14px rgba(10, 18, 36, 0.16);
+  display: grid; place-items: center; color: var(--ac); z-index: 3;
+}
+.p-fab-badge {
+  position: absolute; right: -3px; top: -3px;
+  background: var(--ac); color: #fff; font-size: 10px; font-weight: 700;
+  padding: 1.5px 5.5px; border-radius: 99px; border: 2px solid var(--s);
+}
+
+/* Mobile UI cards */
+.card {
+  background: var(--s); border: 1px solid var(--line); border-radius: 15px; padding: 12px;
+}
+.card.ok { background: var(--oks); border-color: var(--ok); }
+.card.ac { background: var(--acs); border-color: var(--ac); }
+.row {
+  background: var(--s); border: 1px solid var(--line); border-radius: 12px;
+  padding: 9px 11px; display: flex; align-items: center; gap: 10px;
+}
+.row.sel { background: var(--acs); border-color: var(--ac); }
+.ico {
+  width: 34px; height: 34px; border-radius: 9px; background: var(--s2);
+  color: var(--ac); display: grid; place-items: center; flex: none;
+}
+.ico.ok { background: var(--oks); color: var(--ok); }
+.meta { flex: 1; min-width: 0; }
+.meta b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta small { display: block; font-size: 11.5px; color: var(--mut); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 8px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+  background: var(--s2); color: var(--ink); white-space: nowrap;
+}
+.btn.pri { background: var(--ac); color: var(--on); }
+.btn.ok { background: var(--ok); color: #fff; }
+.btn.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+.track { height: 7px; border-radius: 4px; background: var(--s2); overflow: hidden; margin: 8px 0 6px; }
+.track i { display: block; height: 100%; background: var(--ac); border-radius: 4px; }
+.track i.ok { background: var(--ok); }
+.chip {
+  padding: 4.5px 11px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+  background: var(--s); border: 1px solid var(--line); color: var(--ink); white-space: nowrap;
+}
+.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* Mobile Radar */
+.p-radar {
+  position: relative; width: 226px; height: 226px; margin: 2px auto 0; flex: none;
+}
+.r-ring {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  border-radius: 50%; border: 1px solid var(--line);
+}
+.r-ping {
+  position: absolute; left: 50%; top: 50%; width: 72%; height: 72%;
+  transform: translate(-50%, -50%); border-radius: 50%;
+  border: 1.8px solid var(--ac); opacity: 0.35;
+}
+.r-you {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 14px; height: 14px; border-radius: 50%; background: var(--ac);
+  box-shadow: 0 0 0 6px var(--acs);
+}
+.r-node {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 42px; height: 42px; border-radius: 50%;
+  background: var(--s); border: 1.5px solid var(--line);
+  display: grid; place-items: center; color: var(--ink);
+  box-shadow: 0 4px 12px rgba(14,23,38,0.10);
+}
+.r-node.sel { background: var(--acs); border-color: var(--ac); color: var(--ac); }
+.r-node span {
+  position: absolute; top: 100%; margin-top: 3px; white-space: nowrap;
+  font-size: 11px; font-weight: 600; color: var(--ink);
+}
+.r-scan {
+  position: absolute; right: 2px; top: 2px;
+  padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+  background: var(--s2); color: var(--ink); border: 1px solid var(--line);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+
+/* Audio Mini Player Bar */
+.mini-bar {
+  display: flex; align-items: center; gap: 9px; padding: 8px 14px;
+  background: var(--s); border-top: 1px solid var(--line); flex: none;
+}
+
+/* Desktop Window Frame */
+.win-frame {
+  border-radius: 16px; background: var(--bg); color: var(--ink);
+  border: 1px solid var(--line); overflow: hidden;
+  box-shadow: 0 36px 90px rgba(4, 10, 28, 0.42), 0 0 0 1px rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; position: relative;
+}
+.win-bar {
+  height: 36px; padding: 0 14px; background: var(--s2); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; flex: none;
+}
+.mac-dots { display: flex; gap: 7px; align-items: center; }
+.mac-dots i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+.win-body { flex: 1; display: flex; min-height: 0; }
+.win-side {
+  width: 196px; padding: 14px 10px; background: var(--s);
+  border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; flex: none;
+}
+.w-brand {
+  display: flex; align-items: center; gap: 9px; padding: 2px 10px 14px;
+  font-size: 16px; font-weight: 700; letter-spacing: -0.02em;
+}
+.w-nav {
+  display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+  border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--mut);
+}
+.w-nav.on { background: var(--acs); color: var(--ac); font-weight: 600; }
+.w-me {
+  margin-top: auto; padding: 10px 12px; border-radius: 11px; background: var(--s2);
+  display: flex; flex-direction: column; gap: 1px;
+}
+.w-me small { font-size: 11.5px; color: var(--mut); }
+.w-me b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.win-main {
+  flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg);
+}
+.w-head { padding: 18px 24px 12px; }
+.w-head h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+.w-head p { font-size: 13px; color: var(--mut); margin-top: 2px; }
+.w-cols {
+  flex: 1; padding: 0 24px 20px; display: grid; gap: 22px; align-items: start;
+}
+
+/* Switch */
+.sw {
+  width: 40px; height: 24px; border-radius: 12px; background: var(--s2); border: 1px solid var(--line);
+  position: relative; flex: none;
+}
+.sw::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--mut);
+}
+.sw.on { background: var(--ac); border-color: var(--ac); }
+.sw.on::after { left: 19px; background: var(--on); }
+
+/* Feature annotation pills */
+.anno-grid {
+  display: grid; gap: 14px; z-index: 4;
+}
+.anno-card {
+  border-radius: 18px; padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.anno-card b { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.anno-card p { font-size: 13.5px; line-height: 1.38; }
+
+</style>
+</head>
+<body>
+
+    <div class="li-canvas bg-grid-light" style="background:radial-gradient(circle at 18% 20%, rgba(37,64,232,0.12), transparent 42%), radial-gradient(circle at 82% 80%, rgba(14,127,90,0.12), transparent 44%), linear-gradient(160deg, #F6F9FD 0%, #E5ECF6 100%); color:#0E1726;padding:48px 76px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:30px;z-index:3;">
+        <div>
+          <div class="eyebrow" style="background:#E1E7FF;border:1px solid #C5D1FF;color:#2540E8;">MOBILE UI &amp; UX REDESIGN · ANDROID &amp; IOS</div>
+          <h1 style="font-size:48px;line-height:1.06;font-weight:800;letter-spacing:-0.032em;">Designed for Speed, Clarity &amp; One-Thumb Flow.</h1>
+          <p style="font-size:20px;color:#475569;margin-top:8px;">Concentric Nearby Radar, curved notched quick-send dock, two-way Browser QR, and PIN-locked 4K streaming.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;background:#FFFFFF;border:1px solid #D5DDE7;border-radius:14px;padding:10px 16px;">
+          <svg width="34" height="34" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ssg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3556FF"/>
+      <stop offset="55%" stop-color="#2540E8"/>
+      <stop offset="100%" stop-color="#13228F"/>
+    </linearGradient>
+    <radialGradient id="ssglow" cx="0.82" cy="0.85" r="0.65">
+      <stop offset="0%" stop-color="#4CD39B" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#4CD39B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#ssg)"/>
+  <rect width="128" height="128" rx="28" fill="url(#ssglow)"/>
+  <circle cx="64" cy="64" r="52" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>
+  <circle cx="64" cy="64" r="40" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1.5"/>
+  <path d="M35 45V75H65" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M51 34V59H76" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M93 83V53H63" fill="none" stroke="#4CD39B" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M77 94V69H52" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+          <div><b style="font-size:15px;display:block;">SpeedShare Mobile</b><small style="font-size:12.5px;color:#566478;">Light &amp; Dark Material 3</small></div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:34px;z-index:3;align-items:start;">
+        <div style="display:flex;flex-direction:column;align-items:center;">
+          <div style="height:680px;display:flex;justify-content:center;">
+    <div class="phone-frame" style="transform:scale(0.86);transform-origin:top center;">
+      <div class="phone-screen theme-light">
+        <div class="phone-status">
+          <span>10:24</span>
+          <div class="phone-cam"></div>
+          <div class="status-r">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+            <span>5G</span>
+            <span class="bat"><i></i></span>
+          </div>
+        </div>
+        <div class="p-head">
+          <div><h2>Nearby</h2><p>Visible as Swift Falcon</p></div>
+          <div class="p-gear"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+        </div>
+        <div class="p-body">
+    
+    <div class="p-radar" style="width:220px;height:220px;">
+      <div class="r-ring" style="width:34%;height:34%;"></div><div class="r-ring" style="width:60%;height:60%;"></div><div class="r-ring" style="width:86%;height:86%;"></div><div class="r-ring" style="width:100%;height:100%;"></div>
+      <div class="r-ping"></div>
+      <div class="r-you"></div>
+      <div class="r-scan"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Scan</div>
+      <div class="r-node sel" style="left:155.2px;top:73.5px;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Navin’s PC</span></div><div class="r-node" style="left:61.0px;top:159.6px;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9H4z"/><path d="M2 18h20"/></svg><span>MacBook Air</span></div><div class="r-node" style="left:168.2px;top:161.1px;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/></svg><span>iPad Air</span></div>
+    </div>
+    <div class="row" style="margin-top:4px;">
+      <div class="ico ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg></div>
+      <div class="meta"><b>Wi-Fi connected</b><small>192.168.1.42 · port 8080</small></div>
+      <div class="btn sm">No Wi-Fi?</div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;">
+        <div><b style="font-size:14px;">Send files</b><div style="font-size:11.5px;color:var(--mut);">2 files · 262 MB ready</div></div>
+        <div class="btn pri sm"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/></svg>Send to PC</div>
+      </div>
+      <div class="row" style="padding:8px 10px;">
+        <div class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m22 7-6 4 6 4z"/></svg></div>
+        <div class="meta"><b>Vacation_4K.mp4</b><small>248 MB · Original 4K</small></div>
+      </div>
+    </div>
+    <div style="font-size:12px;font-weight:600;color:var(--mut);padding-left:2px;">Devices</div>
+    <div class="row sel">
+      <div class="ico" style="background:#fff;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+      <div class="meta"><b>Navin’s PC</b><small>192.168.1.105</small></div>
+      <span style="font-size:12.5px;font-weight:700;color:var(--ac);">Send</span>
+    </div>
+    </div>
+        
+        
+    <div class="p-nav-wrap">
+      
+    <svg class="p-nav-svg" viewBox="0 0 376 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="navsh_light" x="-10%" y="-30%" width="120%" height="150%">
+          <feDropShadow dx="0" dy="-2" stdDeviation="4" flood-color="#000000" flood-opacity="0.08"/>
+        </filter>
+      </defs>
+      <path d="M 0,20 L 143,20 C 154,20 156,22 159,28 C 166,44 176,51 188,51 C 200,51 210,44 217,28 C 220,22 222,20 233,20 L 376,20 L 376,80 L 0,80 Z"
+            fill="#FFFFFF" filter="url(#navsh_light)"/>
+      <path d="M 0,20 L 143,20 C 154,20 156,22 159,28 C 166,44 176,51 188,51 C 200,51 210,44 217,28 C 220,22 222,20 233,20 L 376,20"
+            fill="none" stroke="#D5DDE7" stroke-width="1.2"/>
+    </svg>
+      <div class="p-nav-items"><div class="p-tab on"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Nearby</span></div><div class="p-tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><span>Activity</span></div><div></div><div class="p-tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Browse</span></div><div class="p-tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></div></div>
+      <div class="p-fab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/></svg><span class="p-fab-badge">2</span></div>
+    </div>
+        
+      </div>
+    </div></div>
+          <div style="margin-top:12px;text-align:center;background:#FFFFFF;border:1px solid #D5DDE7;border-radius:16px;padding:13px 20px;width:100%;">
+            <b style="font-size:16px;color:#2540E8;display:block;">1. Nearby Radar &amp; Notched Dock</b>
+            <small style="font-size:13px;color:#566478;">Auto-discover devices + floating center Send FAB with live badge</small>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;">
+          <div style="height:680px;display:flex;justify-content:center;">
+    <div class="phone-frame" style="transform:scale(0.86);transform-origin:top center;">
+      <div class="phone-screen theme-light">
+        <div class="phone-status">
+          <span>10:24</span>
+          <div class="phone-cam"></div>
+          <div class="status-r">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+            <span>5G</span>
+            <span class="bat"><i></i></span>
+          </div>
+        </div>
+        <div class="p-head">
+          <div><h2>Nearby</h2><p>Visible as Swift Falcon</p></div>
+          <div class="p-gear"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+        </div>
+        <div class="p-body">
+    <div class="row">
+      <div class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+      <div class="meta"><b>Send to any browser</b><small>Active · Two-way QR sharing</small></div>
+      <div class="sw on"></div>
+    </div>
+    </div>
+        
+        
+    <div class="p-nav-wrap">
+      
+    <svg class="p-nav-svg" viewBox="0 0 376 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="navsh_light" x="-10%" y="-30%" width="120%" height="150%">
+          <feDropShadow dx="0" dy="-2" stdDeviation="4" flood-color="#000000" flood-opacity="0.08"/>
+        </filter>
+      </defs>
+      <path d="M 0,20 L 143,20 C 154,20 156,22 159,28 C 166,44 176,51 188,51 C 200,51 210,44 217,28 C 220,22 222,20 233,20 L 376,20 L 376,80 L 0,80 Z"
+            fill="#FFFFFF" filter="url(#navsh_light)"/>
+      <path d="M 0,20 L 143,20 C 154,20 156,22 159,28 C 166,44 176,51 188,51 C 200,51 210,44 217,28 C 220,22 222,20 233,20 L 376,20"
+            fill="none" stroke="#D5DDE7" stroke-width="1.2"/>
+    </svg>
+      <div class="p-nav-items"><div class="p-tab on"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Nearby</span></div><div class="p-tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><span>Activity</span></div><div></div><div class="p-tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Browse</span></div><div class="p-tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></div></div>
+      <div class="p-fab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/></svg></div>
+    </div>
+        
+    <div style="position:absolute;inset:0;background:rgba(6,10,22,0.58);display:flex;align-items:center;justify-content:center;padding:18px;z-index:10;">
+      <div class="card" style="width:100%;border-radius:22px;padding:18px;box-shadow:0 24px 50px rgba(0,0,0,0.4);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
+          <div>
+            <b style="font-size:17px;display:block;">Open in a browser</b>
+            <small style="font-size:12px;color:var(--mut);">Send or download files with zero app installed</small>
+          </div>
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--s2);display:grid;place-items:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></div>
+        </div>
+        <div style="width:154px;height:154px;margin:0 auto 12px;background:#fff;border-radius:14px;border:1px solid var(--line);display:grid;place-items:center;padding:10px;">
+          <svg width="132" height="132" viewBox="0 0 21 21" fill="#0E1726" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="1" height="1" rx="0.14"/><rect x="1" y="0" width="1" height="1" rx="0.14"/><rect x="2" y="0" width="1" height="1" rx="0.14"/><rect x="3" y="0" width="1" height="1" rx="0.14"/><rect x="4" y="0" width="1" height="1" rx="0.14"/><rect x="5" y="0" width="1" height="1" rx="0.14"/><rect x="6" y="0" width="1" height="1" rx="0.14"/><rect x="11" y="0" width="1" height="1" rx="0.14"/><rect x="14" y="0" width="1" height="1" rx="0.14"/><rect x="15" y="0" width="1" height="1" rx="0.14"/><rect x="16" y="0" width="1" height="1" rx="0.14"/><rect x="17" y="0" width="1" height="1" rx="0.14"/><rect x="18" y="0" width="1" height="1" rx="0.14"/><rect x="19" y="0" width="1" height="1" rx="0.14"/><rect x="20" y="0" width="1" height="1" rx="0.14"/><rect x="0" y="1" width="1" height="1" rx="0.14"/><rect x="6" y="1" width="1" height="1" rx="0.14"/><rect x="9" y="1" width="1" height="1" rx="0.14"/><rect x="14" y="1" width="1" height="1" rx="0.14"/><rect x="20" y="1" width="1" height="1" rx="0.14"/><rect x="0" y="2" width="1" height="1" rx="0.14"/><rect x="2" y="2" width="1" height="1" rx="0.14"/><rect x="3" y="2" width="1" height="1" rx="0.14"/><rect x="4" y="2" width="1" height="1" rx="0.14"/><rect x="6" y="2" width="1" height="1" rx="0.14"/><rect x="14" y="2" width="1" height="1" rx="0.14"/><rect x="16" y="2" width="1" height="1" rx="0.14"/><rect x="17" y="2" width="1" height="1" rx="0.14"/><rect x="18" y="2" width="1" height="1" rx="0.14"/><rect x="20" y="2" width="1" height="1" rx="0.14"/><rect x="0" y="3" width="1" height="1" rx="0.14"/><rect x="2" y="3" width="1" height="1" rx="0.14"/><rect x="3" y="3" width="1" height="1" rx="0.14"/><rect x="4" y="3" width="1" height="1" rx="0.14"/><rect x="6" y="3" width="1" height="1" rx="0.14"/><rect x="9" y="3" width="1" height="1" rx="0.14"/><rect x="10" y="3" width="1" height="1" rx="0.14"/><rect x="11" y="3" width="1" height="1" rx="0.14"/><rect x="14" y="3" width="1" height="1" rx="0.14"/><rect x="16" y="3" width="1" height="1" rx="0.14"/><rect x="17" y="3" width="1" height="1" rx="0.14"/><rect x="18" y="3" width="1" height="1" rx="0.14"/><rect x="20" y="3" width="1" height="1" rx="0.14"/><rect x="0" y="4" width="1" height="1" rx="0.14"/><rect x="2" y="4" width="1" height="1" rx="0.14"/><rect x="3" y="4" width="1" height="1" rx="0.14"/><rect x="4" y="4" width="1" height="1" rx="0.14"/><rect x="6" y="4" width="1" height="1" rx="0.14"/><rect x="8" y="4" width="1" height="1" rx="0.14"/><rect x="11" y="4" width="1" height="1" rx="0.14"/><rect x="12" y="4" width="1" height="1" rx="0.14"/><rect x="14" y="4" width="1" height="1" rx="0.14"/><rect x="16" y="4" width="1" height="1" rx="0.14"/><rect x="17" y="4" width="1" height="1" rx="0.14"/><rect x="18" y="4" width="1" height="1" rx="0.14"/><rect x="20" y="4" width="1" height="1" rx="0.14"/><rect x="0" y="5" width="1" height="1" rx="0.14"/><rect x="6" y="5" width="1" height="1" rx="0.14"/><rect x="10" y="5" width="1" height="1" rx="0.14"/><rect x="14" y="5" width="1" height="1" rx="0.14"/><rect x="20" y="5" width="1" height="1" rx="0.14"/><rect x="0" y="6" width="1" height="1" rx="0.14"/><rect x="1" y="6" width="1" height="1" rx="0.14"/><rect x="2" y="6" width="1" height="1" rx="0.14"/><rect x="3" y="6" width="1" height="1" rx="0.14"/><rect x="4" y="6" width="1" height="1" rx="0.14"/><rect x="5" y="6" width="1" height="1" rx="0.14"/><rect x="6" y="6" width="1" height="1" rx="0.14"/><rect x="8" y="6" width="1" height="1" rx="0.14"/><rect x="10" y="6" width="1" height="1" rx="0.14"/><rect x="12" y="6" width="1" height="1" rx="0.14"/><rect x="14" y="6" width="1" height="1" rx="0.14"/><rect x="15" y="6" width="1" height="1" rx="0.14"/><rect x="16" y="6" width="1" height="1" rx="0.14"/><rect x="17" y="6" width="1" height="1" rx="0.14"/><rect x="18" y="6" width="1" height="1" rx="0.14"/><rect x="19" y="6" width="1" height="1" rx="0.14"/><rect x="20" y="6" width="1" height="1" rx="0.14"/><rect x="0" y="8" width="1" height="1" rx="0.14"/><rect x="1" y="8" width="1" height="1" rx="0.14"/><rect x="5" y="8" width="1" height="1" rx="0.14"/><rect x="6" y="8" width="1" height="1" rx="0.14"/><rect x="9" y="8" width="1" height="1" rx="0.14"/><rect x="13" y="8" width="1" height="1" rx="0.14"/><rect x="14" y="8" width="1" height="1" rx="0.14"/><rect x="18" y="8" width="1" height="1" rx="0.14"/><rect x="20" y="8" width="1" height="1" rx="0.14"/><rect x="2" y="9" width="1" height="1" rx="0.14"/><rect x="4" y="9" width="1" height="1" rx="0.14"/><rect x="7" y="9" width="1" height="1" rx="0.14"/><rect x="10" y="9" width="1" height="1" rx="0.14"/><rect x="12" y="9" width="1" height="1" rx="0.14"/><rect x="13" y="9" width="1" height="1" rx="0.14"/><rect x="16" y="9" width="1" height="1" rx="0.14"/><rect x="19" y="9" width="1" height="1" rx="0.14"/><rect x="0" y="10" width="1" height="1" rx="0.14"/><rect x="1" y="10" width="1" height="1" rx="0.14"/><rect x="3" y="10" width="1" height="1" rx="0.14"/><rect x="4" y="10" width="1" height="1" rx="0.14"/><rect x="5" y="10" width="1" height="1" rx="0.14"/><rect x="6" y="10" width="1" height="1" rx="0.14"/><rect x="8" y="10" width="1" height="1" rx="0.14"/><rect x="9" y="10" width="1" height="1" rx="0.14"/><rect x="10" y="10" width="1" height="1" rx="0.14"/><rect x="12" y="10" width="1" height="1" rx="0.14"/><rect x="13" y="10" width="1" height="1" rx="0.14"/><rect x="15" y="10" width="1" height="1" rx="0.14"/><rect x="16" y="10" width="1" height="1" rx="0.14"/><rect x="18" y="10" width="1" height="1" rx="0.14"/><rect x="19" y="10" width="1" height="1" rx="0.14"/><rect x="20" y="10" width="1" height="1" rx="0.14"/><rect x="0" y="11" width="1" height="1" rx="0.14"/><rect x="1" y="11" width="1" height="1" rx="0.14"/><rect x="3" y="11" width="1" height="1" rx="0.14"/><rect x="4" y="11" width="1" height="1" rx="0.14"/><rect x="7" y="11" width="1" height="1" rx="0.14"/><rect x="9" y="11" width="1" height="1" rx="0.14"/><rect x="11" y="11" width="1" height="1" rx="0.14"/><rect x="13" y="11" width="1" height="1" rx="0.14"/><rect x="15" y="11" width="1" height="1" rx="0.14"/><rect x="16" y="11" width="1" height="1" rx="0.14"/><rect x="17" y="11" width="1" height="1" rx="0.14"/><rect x="20" y="11" width="1" height="1" rx="0.14"/><rect x="2" y="12" width="1" height="1" rx="0.14"/><rect x="3" y="12" width="1" height="1" rx="0.14"/><rect x="5" y="12" width="1" height="1" rx="0.14"/><rect x="6" y="12" width="1" height="1" rx="0.14"/><rect x="7" y="12" width="1" height="1" rx="0.14"/><rect x="12" y="12" width="1" height="1" rx="0.14"/><rect x="18" y="12" width="1" height="1" rx="0.14"/><rect x="8" y="13" width="1" height="1" rx="0.14"/><rect x="9" y="13" width="1" height="1" rx="0.14"/><rect x="10" y="13" width="1" height="1" rx="0.14"/><rect x="14" y="13" width="1" height="1" rx="0.14"/><rect x="16" y="13" width="1" height="1" rx="0.14"/><rect x="19" y="13" width="1" height="1" rx="0.14"/><rect x="0" y="14" width="1" height="1" rx="0.14"/><rect x="1" y="14" width="1" height="1" rx="0.14"/><rect x="2" y="14" width="1" height="1" rx="0.14"/><rect x="3" y="14" width="1" height="1" rx="0.14"/><rect x="4" y="14" width="1" height="1" rx="0.14"/><rect x="5" y="14" width="1" height="1" rx="0.14"/><rect x="6" y="14" width="1" height="1" rx="0.14"/><rect x="8" y="14" width="1" height="1" rx="0.14"/><rect x="9" y="14" width="1" height="1" rx="0.14"/><rect x="11" y="14" width="1" height="1" rx="0.14"/><rect x="12" y="14" width="1" height="1" rx="0.14"/><rect x="13" y="14" width="1" height="1" rx="0.14"/><rect x="17" y="14" width="1" height="1" rx="0.14"/><rect x="18" y="14" width="1" height="1" rx="0.14"/><rect x="20" y="14" width="1" height="1" rx="0.14"/><rect x="0" y="15" width="1" height="1" rx="0.14"/><rect x="6" y="15" width="1" height="1" rx="0.14"/><rect x="11" y="15" width="1" height="1" rx="0.14"/><rect x="12" y="15" width="1" height="1" rx="0.14"/><rect x="14" y="15" width="1" height="1" rx="0.14"/><rect x="15" y="15" width="1" height="1" rx="0.14"/><rect x="19" y="15" width="1" height="1" rx="0.14"/><rect x="20" y="15" width="1" height="1" rx="0.14"/><rect x="0" y="16" width="1" height="1" rx="0.14"/><rect x="2" y="16" width="1" height="1" rx="0.14"/><rect x="3" y="16" width="1" height="1" rx="0.14"/><rect x="4" y="16" width="1" height="1" rx="0.14"/><rect x="6" y="16" width="1" height="1" rx="0.14"/><rect x="10" y="16" width="1" height="1" rx="0.14"/><rect x="11" y="16" width="1" height="1" rx="0.14"/><rect x="12" y="16" width="1" height="1" rx="0.14"/><rect x="14" y="16" width="1" height="1" rx="0.14"/><rect x="16" y="16" width="1" height="1" rx="0.14"/><rect x="17" y="16" width="1" height="1" rx="0.14"/><rect x="18" y="16" width="1" height="1" rx="0.14"/><rect x="19" y="16" width="1" height="1" rx="0.14"/><rect x="0" y="17" width="1" height="1" rx="0.14"/><rect x="2" y="17" width="1" height="1" rx="0.14"/><rect x="3" y="17" width="1" height="1" rx="0.14"/><rect x="4" y="17" width="1" height="1" rx="0.14"/><rect x="6" y="17" width="1" height="1" rx="0.14"/><rect x="8" y="17" width="1" height="1" rx="0.14"/><rect x="9" y="17" width="1" height="1" rx="0.14"/><rect x="13" y="17" width="1" height="1" rx="0.14"/><rect x="14" y="17" width="1" height="1" rx="0.14"/><rect x="15" y="17" width="1" height="1" rx="0.14"/><rect x="19" y="17" width="1" height="1" rx="0.14"/><rect x="0" y="18" width="1" height="1" rx="0.14"/><rect x="2" y="18" width="1" height="1" rx="0.14"/><rect x="3" y="18" width="1" height="1" rx="0.14"/><rect x="4" y="18" width="1" height="1" rx="0.14"/><rect x="6" y="18" width="1" height="1" rx="0.14"/><rect x="12" y="18" width="1" height="1" rx="0.14"/><rect x="16" y="18" width="1" height="1" rx="0.14"/><rect x="19" y="18" width="1" height="1" rx="0.14"/><rect x="20" y="18" width="1" height="1" rx="0.14"/><rect x="0" y="19" width="1" height="1" rx="0.14"/><rect x="6" y="19" width="1" height="1" rx="0.14"/><rect x="11" y="19" width="1" height="1" rx="0.14"/><rect x="12" y="19" width="1" height="1" rx="0.14"/><rect x="13" y="19" width="1" height="1" rx="0.14"/><rect x="14" y="19" width="1" height="1" rx="0.14"/><rect x="16" y="19" width="1" height="1" rx="0.14"/><rect x="20" y="19" width="1" height="1" rx="0.14"/><rect x="0" y="20" width="1" height="1" rx="0.14"/><rect x="1" y="20" width="1" height="1" rx="0.14"/><rect x="2" y="20" width="1" height="1" rx="0.14"/><rect x="3" y="20" width="1" height="1" rx="0.14"/><rect x="4" y="20" width="1" height="1" rx="0.14"/><rect x="5" y="20" width="1" height="1" rx="0.14"/><rect x="6" y="20" width="1" height="1" rx="0.14"/><rect x="9" y="20" width="1" height="1" rx="0.14"/><rect x="10" y="20" width="1" height="1" rx="0.14"/><rect x="11" y="20" width="1" height="1" rx="0.14"/><rect x="12" y="20" width="1" height="1" rx="0.14"/><rect x="13" y="20" width="1" height="1" rx="0.14"/><rect x="15" y="20" width="1" height="1" rx="0.14"/><rect x="20" y="20" width="1" height="1" rx="0.14"/></svg>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 11px;border-radius:11px;background:var(--s2);margin-bottom:10px;">
+          <b style="font-size:12.5px;font-variant-numeric:tabular-nums;">http://192.168.1.42:8085</b>
+          <div class="btn pri sm"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+          <span class="chip on">iOS</span>
+          <span class="chip">Windows</span>
+          <span class="chip">macOS</span>
+          <span class="chip">Android</span>
+        </div>
+        <p style="font-size:11.5px;line-height:1.38;color:var(--mut);">Open Safari or Chrome, scan the QR code, and download or upload files both ways.</p>
+      </div>
+    </div>
+    
+      </div>
+    </div></div>
+          <div style="margin-top:12px;text-align:center;background:#FFFFFF;border:1px solid #D5DDE7;border-radius:16px;padding:13px 20px;width:100%;">
+            <b style="font-size:16px;color:#0E7F5A;display:block;">2. Two-Way Browser QR Share</b>
+            <small style="font-size:13px;color:#566478;">Scan from Safari or Chrome to download &amp; upload with no app</small>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;">
+          <div style="height:680px;display:flex;justify-content:center;">
+    <div class="phone-frame" style="transform:scale(0.86);transform-origin:top center;">
+      <div class="phone-screen theme-dark">
+        <div class="phone-status">
+          <span>10:24</span>
+          <div class="phone-cam"></div>
+          <div class="status-r">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+            <span>5G</span>
+            <span class="bat"><i></i></span>
+          </div>
+        </div>
+        <div class="p-head">
+          <div><h2>Browse</h2><p>Open files and media nearby</p></div>
+          <div class="p-gear"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+        </div>
+        <div class="p-body">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <b style="font-size:15px;display:block;">Navin’s PC</b>
+        <small style="font-size:11.5px;color:var(--ok);">4-digit PIN unlocked · 42 items</small>
+      </div>
+      <div class="btn sm"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Lock</div>
+    </div>
+    <div style="display:flex;gap:5px;">
+      <span class="chip on">All</span><span class="chip">Video</span><span class="chip">Music</span><span class="chip">Photos</span>
+    </div>
+    <div class="row">
+      <div class="ico ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m22 7-6 4 6 4z"/></svg></div>
+      <div class="meta"><b>Coastline_4K.mkv</b><small>310 MB · Seekable HTTP 206</small></div>
+      <span style="color:var(--ac);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></svg></span>
+    </div>
+    <div class="row sel">
+      <div class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+      <div class="meta"><b>Midnight Horizon.mp3</b><small>8.7 MB · Playing live</small></div>
+      <span style="color:var(--ac);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg></span>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div><b style="font-size:13.5px;display:block;">Video Stream Player</b><small style="font-size:11px;color:var(--mut);">Coastline_4K.mkv · No download wait</small></div>
+        <span style="background:var(--oks);color:var(--ok);padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:700;">4K HD</span>
+      </div>
+      <div style="height:88px;border-radius:11px;background:radial-gradient(circle at 75% 30%, rgba(76,211,155,0.22), transparent 55%), linear-gradient(135deg,#0D1322,#1A2444);padding:10px;display:flex;flex-direction:column;justify-content:space-between;margin-bottom:9px;">
+        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:600;color:#E8EDF4;">
+          <span style="background:rgba(0,0,0,0.45);padding:2px 7px;border-radius:99px;">Streaming from Navin’s PC</span>
+          <span style="background:rgba(127,148,255,0.24);color:#A5B4FC;padding:2px 7px;border-radius:99px;">Instant Seek</span>
+        </div>
+        <div style="width:32px;height:32px;border-radius:50%;background:var(--ac);color:var(--on);display:grid;place-items:center;margin:0 auto;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></svg></div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:#cbd5e1;">
+          <span>14:22</span>
+          <div style="flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,0.2);overflow:hidden;"><i style="display:block;width:52%;height:100%;background:var(--ac);"></i></div>
+          <span>27:40</span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="btn sm"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M10 14 21 3M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg>Open in VLC</div>
+        <div class="btn pri sm"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></svg>Stream Now</div>
+      </div>
+    </div>
+    </div>
+        
+    <div class="mini-bar">
+      <div class="ico" style="width:32px;height:32px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+      <div class="meta"><b>Midnight Horizon.mp3</b><small>Streaming · 01:42 / 03:56</small></div>
+      <div class="btn pri sm"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>Pause</div>
+    </div>
+        
+    <div class="p-nav-wrap">
+      
+    <svg class="p-nav-svg" viewBox="0 0 376 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="navsh_dark" x="-10%" y="-30%" width="120%" height="150%">
+          <feDropShadow dx="0" dy="-2" stdDeviation="4" flood-color="#000000" flood-opacity="0.08"/>
+        </filter>
+      </defs>
+      <path d="M 0,20 L 143,20 C 154,20 156,22 159,28 C 166,44 176,51 188,51 C 200,51 210,44 217,28 C 220,22 222,20 233,20 L 376,20 L 376,80 L 0,80 Z"
+            fill="#151D28" filter="url(#navsh_dark)"/>
+      <path d="M 0,20 L 143,20 C 154,20 156,22 159,28 C 166,44 176,51 188,51 C 200,51 210,44 217,28 C 220,22 222,20 233,20 L 376,20"
+            fill="none" stroke="#263140" stroke-width="1.2"/>
+    </svg>
+      <div class="p-nav-items"><div class="p-tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Nearby</span></div><div class="p-tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><span>Activity</span></div><div></div><div class="p-tab on"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Browse</span></div><div class="p-tab"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></div></div>
+      <div class="p-fab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/></svg></div>
+    </div>
+        
+      </div>
+    </div></div>
+          <div style="margin-top:12px;text-align:center;background:#0E1726;border:1px solid #263140;border-radius:16px;padding:13px 20px;width:100%;color:#E8EDF4;">
+            <b style="font-size:16px;color:#7F94FF;display:block;">3. Browse, PIN &amp; 4K Media Stream</b>
+            <small style="font-size:13px;color:#93A1B5;">4-digit PIN lock, persistent Audio Mini Player &amp; Open in VLC</small>
+          </div>
+        </div>
+      </div>
+    </div>
+</body>
+</html>
