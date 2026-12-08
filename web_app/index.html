@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://*.peerjs.com wss://*.peerjs.com;">
+  <meta name="referrer" content="no-referrer">
   <title>SpeedShare Web · Browser P2P File Sharing</title>
-  <meta name="description" content="Send and receive files directly between browsers over WebRTC with zero installation required.">
+  <meta name="description" content="Send and receive files directly between browsers over encrypted WebRTC with zero installation required.">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -12,22 +14,22 @@
 <body>
   <div class="app-shell">
     <!-- Desktop Sidebar -->
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="Primary navigation">
       <div class="brand">
-        <img src="icon.png" alt="SpeedShare">
+        <img src="icon.png" alt="SpeedShare logo">
         <span class="brand-name">SpeedShare</span>
         <span class="brand-pill">WEB</span>
       </div>
-      <button type="button" class="nav-btn active" data-tab="nearby" onclick="switchTab('nearby')">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+      <button type="button" class="nav-btn active" data-tab="nearby" aria-current="page">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
         <span>Transfer</span>
       </button>
-      <button type="button" class="nav-btn" data-tab="activity" onclick="switchTab('activity')">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+      <button type="button" class="nav-btn" data-tab="activity">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
         <span>Activity</span>
       </button>
-      <button type="button" class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <button type="button" class="nav-btn" data-tab="settings">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Settings</span>
       </button>
 
@@ -47,14 +49,15 @@
             <h1>Transfer</h1>
             <p id="nearby-subtitle">Share files directly between browsers — no app install needed</p>
           </div>
-          <div class="status-badge" id="p2p-status-badge">
+          <div class="status-badge" id="p2p-status-badge" aria-live="polite">
             <span class="dot"></span>
             <span id="p2p-status-text">Connecting…</span>
           </div>
         </header>
 
         <div class="content-wrap">
-          <div id="rx-banner-host"></div>
+          <div id="incoming-request-host" aria-live="assertive"></div>
+          <div id="rx-banner-host" aria-live="polite"></div>
 
           <div class="two-col">
             <!-- Left column: Send Dock + Session Received -->
@@ -65,26 +68,33 @@
                     <div class="card-title">Send files</div>
                     <div class="card-sub" id="send-dock-sub">Add or drop files, then connect or send directly</div>
                   </div>
-                  <button type="button" class="btn btn-sm" onclick="document.getElementById('file-picker').click()">
+                  <button type="button" class="btn btn-sm" id="btn-add-files">
                     + Add files
                   </button>
                 </div>
 
+                <label for="file-picker" class="sr-only">Choose files to send</label>
                 <input type="file" id="file-picker" multiple class="hidden">
 
-                <div id="dropzone" class="dropzone" onclick="document.getElementById('file-picker').click()">
+                <div
+                  id="dropzone"
+                  class="dropzone"
+                  role="button"
+                  tabindex="0"
+                  aria-label="Drop files here or press Enter to choose files"
+                >
                   <div class="dropzone-title">Drop files here or click to choose</div>
-                  <div class="dropzone-sub">Direct encrypted browser-to-browser transfer</div>
+                  <div class="dropzone-sub">Direct encrypted WebRTC transfer · Max 500 MB per file in browser</div>
                 </div>
 
                 <div id="queued-files-list" class="stack" style="margin-top:12px;"></div>
                 <div id="tx-progress-area" class="hidden" style="margin-top:12px;"></div>
 
                 <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;" id="send-actions-row">
-                  <button type="button" class="btn btn-primary" id="btn-send-now" onclick="sendQueuedFiles()" disabled style="flex:1;">
+                  <button type="button" class="btn btn-primary" id="btn-send-now" disabled style="flex:1;">
                     Connect a device to send
                   </button>
-                  <button type="button" class="btn btn-ghost hidden" id="btn-clear-queue" onclick="clearQueuedFiles()">
+                  <button type="button" class="btn btn-ghost hidden" id="btn-clear-queue">
                     Clear
                   </button>
                 </div>
@@ -94,7 +104,7 @@
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
                   <div>
                     <div class="card-title">Received in this session</div>
-                    <div class="card-sub">Tap Save if your browser paused auto-download</div>
+                    <div class="card-sub">Files stay in memory only until you save or close this tab</div>
                   </div>
                 </div>
                 <div id="session-received-list" class="stack"></div>
@@ -109,7 +119,7 @@
                     <div class="card-title" id="connected-peer-name">Connected</div>
                     <div class="card-sub" style="color: var(--ok);" id="connected-peer-sub">Ready to send &amp; receive</div>
                   </div>
-                  <button type="button" class="btn btn-sm" onclick="disconnectPeer()">Disconnect</button>
+                  <button type="button" class="btn btn-sm" id="btn-disconnect-peer">Disconnect</button>
                 </div>
               </div>
 
@@ -117,24 +127,29 @@
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                   <div>
                     <div class="card-title">Your pairing code</div>
-                    <div class="card-sub">Scan the QR or enter this code on another device</div>
+                    <div class="card-sub">Only share with people you trust · incoming requests ask for approval</div>
                   </div>
-                  <button type="button" class="btn btn-sm" onclick="regenerateRoomCode()">New code</button>
+                  <button type="button" class="btn btn-sm" id="btn-regenerate-code">New code</button>
                 </div>
 
-                <div class="room-code-display" id="my-room-code">------</div>
+                <div class="room-code-display" id="my-room-code" aria-label="Your 6-digit pairing code">------</div>
                 <div class="qr-frame" id="qr-box"></div>
 
                 <div class="url-box">
                   <div class="url-text" id="share-link-text">Generating link…</div>
-                  <button type="button" class="btn btn-sm" onclick="copyShareLink()">Copy link</button>
+                  <button type="button" class="btn btn-sm" id="btn-copy-link">Copy link</button>
                 </div>
+
+                <p class="card-sub" style="margin-top:10px; font-size:12px;">
+                  Pairing exchanges IP/ICE signaling metadata via PeerJS Cloud (<code>0.peerjs.com</code>) &amp; Google/Twilio STUN. Files never touch servers. <a href="privacy.html" style="color:var(--accent);">Privacy details</a>
+                </p>
               </div>
 
               <div class="card">
                 <div class="card-title">Join another device</div>
                 <div class="card-sub">Enter the 6-digit code shown on the other browser</div>
                 <div class="input-row" style="margin-top:10px;">
+                  <label for="join-code-input" class="sr-only">6-digit pairing code</label>
                   <input
                     id="join-code-input"
                     class="input-plain"
@@ -142,8 +157,9 @@
                     inputmode="numeric"
                     maxlength="6"
                     placeholder="6-digit code"
+                    autocomplete="off"
                   >
-                  <button type="button" class="btn btn-primary btn-sm" id="btn-join-room" onclick="connectWithCode()">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-join-room">
                     Connect
                   </button>
                 </div>
@@ -158,15 +174,15 @@
         <header class="page-header">
           <div>
             <h1>Activity</h1>
-            <p>Browser transfer history on this device</p>
+            <p>Browser transfer history stored locally in this browser</p>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <div class="seg" role="tablist">
-              <button type="button" class="seg-btn active" data-filter="all" onclick="setHistoryFilter('all')">All</button>
-              <button type="button" class="seg-btn" data-filter="out" onclick="setHistoryFilter('out')">Sent</button>
-              <button type="button" class="seg-btn" data-filter="in" onclick="setHistoryFilter('in')">Received</button>
+            <div class="seg" role="tablist" aria-label="Transfer history filter">
+              <button type="button" class="seg-btn active" data-filter="all" role="tab" aria-selected="true">All</button>
+              <button type="button" class="seg-btn" data-filter="out" role="tab" aria-selected="false">Sent</button>
+              <button type="button" class="seg-btn" data-filter="in" role="tab" aria-selected="false">Received</button>
             </div>
-            <button type="button" class="btn btn-sm" onclick="clearHistory()">Clear</button>
+            <button type="button" class="btn btn-sm" id="btn-clear-history">Clear</button>
           </div>
         </header>
         <div class="content-wrap">
@@ -179,7 +195,7 @@
         <header class="page-header">
           <div>
             <h1>Settings</h1>
-            <p>Browser preferences &amp; native apps</p>
+            <p>Browser preferences, privacy controls &amp; native apps</p>
           </div>
         </header>
         <div class="content-wrap">
@@ -188,17 +204,18 @@
               <div class="set-row">
                 <div>
                   <div class="row-title">Browser device name</div>
-                  <div class="row-sub">Shown to peers when connected</div>
+                  <div class="row-sub">Shown to peers when pairing</div>
                 </div>
                 <div style="display:flex; gap:6px; align-items:center;">
+                  <label for="device-name-input" class="sr-only">Browser device name</label>
                   <input
                     id="device-name-input"
                     type="text"
                     class="input-plain"
+                    maxlength="40"
                     style="background:var(--surface-2); padding:6px 10px; border-radius:9px; width:150px; text-align:right; font-size:13.5px;"
-                    oninput="updateDeviceName(this.value)"
                   >
-                  <button type="button" class="btn btn-sm" onclick="shuffleDeviceName()">Shuffle</button>
+                  <button type="button" class="btn btn-sm" id="btn-shuffle-name">Shuffle</button>
                 </div>
               </div>
 
@@ -207,16 +224,32 @@
                   <div class="row-title">Dark theme</div>
                   <div class="row-sub">Easy on the eyes in low light</div>
                 </div>
-                <button type="button" class="switch" id="switch-dark-mode" aria-label="Dark theme" onclick="toggleDarkMode()"></button>
+                <button type="button" class="switch" id="switch-dark-mode" role="switch" aria-checked="false" aria-label="Dark theme"></button>
               </div>
 
               <div class="set-row">
                 <div>
                   <div class="row-title">Auto-download received files</div>
-                  <div class="row-sub">Trigger browser download immediately when a file finishes</div>
+                  <div class="row-sub">Off by default — when enabled, approved peer transfers download automatically</div>
                 </div>
-                <button type="button" class="switch on" id="switch-auto-dl" aria-label="Auto download" onclick="toggleAutoDownload()"></button>
+                <button type="button" class="switch" id="switch-auto-dl" role="switch" aria-checked="false" aria-label="Auto download received files"></button>
               </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Privacy, Legal &amp; Data Controls</div>
+              <div class="card-sub" style="margin-bottom:12px;">
+                SpeedShare Web stores preferences and transfer history only in your browser's localStorage and uses PeerJS/STUN signaling for P2P connections.
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+                <a class="btn btn-sm" href="privacy.html">Privacy Policy</a>
+                <a class="btn btn-sm" href="terms.html">Terms of Use</a>
+                <a class="btn btn-sm" href="LICENSE">MIT License</a>
+                <a class="btn btn-sm" href="mailto:kumarnavinverma7@gmail.com">Report Abuse / Contact</a>
+              </div>
+              <button type="button" class="btn btn-sm btn-danger" id="btn-clear-all-data">
+                Clear all browser data (history &amp; preferences)
+              </button>
             </div>
 
             <div class="card">
@@ -225,38 +258,48 @@
                 WebRTC works anywhere in any browser. For zero-internet Wi-Fi / Hotspot transfers, folder browsing, and multi-GB media streaming, install the native SpeedShare app:
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <a class="btn btn-sm" href="https://play.google.com/store/apps/details?id=com.navnit.speedshare&hl=en_IN" target="_blank" rel="noopener">Android</a>
-                <a class="btn btn-sm" href="https://apps.microsoft.com/detail/9pfbqjvlrwng?hl=en-GB&gl=IN" target="_blank" rel="noopener">Windows</a>
-                <a class="btn btn-sm" href="https://github.com/navin280123/SpeedShare/blob/main/installers/Speed%20Share.dmg" target="_blank" rel="noopener">macOS (.dmg)</a>
-                <a class="btn btn-sm" href="https://github.com/navin280123/SpeedShare/blob/main/installers/speedshare_amd64.deb" target="_blank" rel="noopener">Linux (.deb)</a>
+                <a class="btn btn-sm" href="https://play.google.com/store/apps/details?id=com.navnit.speedshare&hl=en_IN" target="_blank" rel="noopener noreferrer">Android</a>
+                <a class="btn btn-sm" href="https://apps.microsoft.com/detail/9pfbqjvlrwng?hl=en-GB&gl=IN" target="_blank" rel="noopener noreferrer">Windows</a>
+                <a class="btn btn-sm" href="https://github.com/navin280123/SpeedShare/blob/main/installers/Speed%20Share.dmg" target="_blank" rel="noopener noreferrer">macOS (.dmg)</a>
+                <a class="btn btn-sm" href="https://github.com/navin280123/SpeedShare/blob/main/installers/speedshare_amd64.deb" target="_blank" rel="noopener noreferrer">Linux (.deb)</a>
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      <footer class="site-footer">
+        <span>SpeedShare Web · Open-source P2P WebRTC file transfer (MIT License)</span>
+        <div class="footer-links">
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="terms.html">Terms of Use</a>
+          <a href="LICENSE">License &amp; Notices</a>
+          <a href="mailto:kumarnavinverma7@gmail.com">Contact / Abuse</a>
+        </div>
+      </footer>
     </main>
 
     <!-- Mobile Bottom Tabs -->
-    <nav class="mobile-tabs">
-      <button type="button" class="mobile-tab-btn active" data-tab="nearby" onclick="switchTab('nearby')">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+    <nav class="mobile-tabs" aria-label="Mobile navigation">
+      <button type="button" class="mobile-tab-btn active" data-tab="nearby" aria-current="page">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
         <span>Transfer</span>
       </button>
-      <button type="button" class="mobile-tab-btn" data-tab="activity" onclick="switchTab('activity')">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+      <button type="button" class="mobile-tab-btn" data-tab="activity">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
         <span>Activity</span>
       </button>
-      <button type="button" class="mobile-tab-btn" data-tab="settings" onclick="switchTab('settings')">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <button type="button" class="mobile-tab-btn" data-tab="settings">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Settings</span>
       </button>
     </nav>
   </div>
 
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
+  <script src="vendor/peerjs.min.js" defer></script>
+  <script src="vendor/qrcode.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>
